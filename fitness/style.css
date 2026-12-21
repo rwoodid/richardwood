@@ -309,3 +309,23 @@ body.choosing > .site-header, body.choosing > .tabs, body.choosing > main { disp
 .note-btn:disabled { opacity: .5; }
 .note-msg { margin: 0; font-size: 12.5px; color: #ff8080; }
 .note-msg:empty { display: none; }
+
+/* ---------- League table: note markers and notes panel ---------- */
+.note-marker {
+  white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; margin-left: 0; flex: none;
+  background: #3a2f00; color: var(--gold); border: 1px solid var(--gold); border-radius: 99px;
+  font: 700 11.5px var(--body); padding: 1px 8px 1px 6px; cursor: pointer; line-height: 1.5;
+}
+.note-marker:hover { background: var(--gold); color: #191919; }
+.notes-overlay { align-items: flex-end; padding: 0; }
+.notes-dialog { width: 100%; max-width: 560px; border-radius: 14px 14px 0 0; max-height: 85vh; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 600px) { .notes-overlay { align-items: center; padding: 16px; } .notes-dialog { border-radius: 12px; } }
+.notes-dialog h2 { margin-bottom: 2px; }
+.notes-count { color: var(--grey-2); font-size: 13px; margin-bottom: 6px; }
+.notes-body { display: grid; gap: 8px; margin-top: 8px; }
+.notes-item { background: var(--bg); border-radius: 8px; border-left: 4px solid var(--gold); padding: 8px 12px; }
+.notes-item.type-gym { border-left-color: var(--red); }
+.notes-item.type-cond { border-left-color: #4aa3ff; }
+.notes-sess { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+.notes-name { font-family: var(--heading); font-weight: 400; font-size: 19px; text-transform: uppercase; color: #fff; letter-spacing: 0; margin-top: 1px; }
+.notes-text { margin-top: 4px; font-size: 14.5px; line-height: 1.4; color: var(--grey-1); overflow-wrap: anywhere; white-space: pre-wrap; }

@@ -128,6 +128,24 @@
     </div>
   </div>
 
+  <!-- LEAGUE TABLE: a player's modification notes -->
+  <div class="overlay notes-overlay" id="notes-panel" hidden>
+    <div class="dialog notes-dialog" role="dialog" aria-modal="true" aria-labelledby="notes-title">
+      <div class="detail-head">
+        <div>
+          <div class="detail-week">Notes about changes</div>
+          <h2 id="notes-title"></h2>
+          <div class="notes-count" id="notes-sub"></div>
+        </div>
+        <button class="close-btn" id="notes-close" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div id="notes-body" class="notes-body"></div>
+      <div class="dialog-buttons">
+        <button class="btn btn-ghost" id="notes-back" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" hidden></div>
 
   <script src="app.js"></script>

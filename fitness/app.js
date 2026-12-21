@@ -489,8 +489,47 @@ function renderTable() {
         <div class="bar"><i style="width:${r.pct}%"></i></div>
         <div class="row-sub">${r.done} of 11 sessions${r.extras ? ` \u00b7 +${r.extras} extra${r.extras === 1 ? "" : "s"} (${r.mins} min)` : ""}</div>
       </div>
+      ${notesMarker(r.p)}
       <div class="row-pct">${r.pct}%</div>
     </div>`).join("");
+}
+
+// ---------------------------------------------------------------- league table: note markers
+// A small pencil + count for players who wrote modification notes. Notes never change % or order.
+function notesOf(pid) {
+  const order = SESSIONS.map((x) => x.id);
+  return state.notes.filter((n) => n.player === pid && sessionById(n.session) && String(n.note || "").trim())
+    .sort((a, b) => order.indexOf(a.session) - order.indexOf(b.session));
+}
+function notesMarker(p) {
+  const n = notesOf(p.id).length;
+  if (!n) return "";
+  return ` <button class="note-marker" type="button" data-notes-for="${p.id}" aria-label="${esc(p.name)}: ${n} note${n === 1 ? "" : "s"} about changes to the plan" title="Notes about changes">&#9998; ${n}</button>`;
+}
+let notesOpenFor = null;
+function openNotesPanel(pid) {
+  const p = playerById(pid);
+  if (!p) return;
+  const list = notesOf(pid);
+  if (!list.length) return;
+  notesOpenFor = pid;
+  $("#notes-title").textContent = p.name;
+  $("#notes-sub").textContent = `${list.length} note${list.length === 1 ? "" : "s"} about changes to the plan`;
+  $("#notes-body").innerHTML = list.map((n) => {
+    const s = sessionById(n.session);
+    return `<div class="notes-item type-${s.type}">
+        <div class="notes-sess"><span class="notes-week">Week ${s.week}</span> <span class="notes-kind">${esc(s.kind)}</span><div class="notes-name">${esc(s.name)}</div></div>
+        <div class="notes-text">${esc(String(n.note))}</div>
+      </div>`;
+  }).join("");
+  $("#notes-panel").hidden = false;
+  $(".notes-dialog").scrollTop = 0;
+  document.body.style.overflow = "hidden";
+}
+function closeNotesPanel() {
+  notesOpenFor = null;
+  $("#notes-panel").hidden = true;
+  document.body.style.overflow = "";
 }
 
 // ---------------------------------------------------------------- tabs
@@ -508,6 +547,7 @@ function renderAll() {
   renderPlan();
   renderExtra();
   renderTable();
+  if (notesOpenFor) { if (notesOf(notesOpenFor).length) openNotesPanel(notesOpenFor); else closeNotesPanel(); }
 }
 
 // ---------------------------------------------------------------- start
@@ -564,6 +604,14 @@ async function start() {
     $("#extra-kind").value = c.dataset.kind;
     document.querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === c));
   });
+  $("#table").addEventListener("click", (e) => {
+    const m = e.target.closest("[data-notes-for]");
+    if (m) openNotesPanel(m.dataset.notesFor);
+  });
+  $("#notes-close").addEventListener("click", closeNotesPanel);
+  $("#notes-back").addEventListener("click", closeNotesPanel);
+  $("#notes-panel").addEventListener("click", (e) => { if (e.target.id === "notes-panel") closeNotesPanel(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && notesOpenFor) closeNotesPanel(); });
   $("#extra-list").addEventListener("click", (e) => {
     const d = e.target.closest("[data-del]");
     if (d) deleteExtra(Number(d.dataset.del));
