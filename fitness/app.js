@@ -133,7 +133,7 @@ function detailHtml(s, me) {
 }
 
 // ---------------------------------------------------------------- state
-let state = { today: null, ticks: [], extras: [] };
+let state = { today: null, ticks: [], extras: [], notes: [] };
 let me = null;
 let week = null;
 let openSession = null;
@@ -160,7 +160,7 @@ async function api(route, body) {
 
 async function refresh() {
   const data = await api("/state");
-  state = { today: data.today, ticks: data.ticks || [], extras: data.extras || [] };
+  state = { today: data.today, ticks: data.ticks || [], extras: data.extras || [], notes: data.notes || [] };
 }
 
 let toastTimer = null;
@@ -251,7 +251,8 @@ function renderPlan() {
         <button class="sess-tick" type="button" data-tick="${s.id}" aria-pressed="${t ? "true" : "false"}" aria-label="${t ? "Untick" : "Tick"} ${esc(s.name)}">
           <span class="tick-box">&#10003;</span><small>${t ? "Done" : "Tick"}</small>
         </button>
-      </div>`;
+      </div>
+      ${noteHtml(s)}`;
   }).join("");
   $("#rtt-note").hidden = week !== 2;
 }
@@ -277,6 +278,103 @@ async function toggleTick(sid) {
     pending.delete(sid);
     renderAll();
     if (openSession === sid) updateDetailTick();
+  }
+}
+
+// ---------------------------------------------------------------- modification notes
+// A player can note what she did differently from Eve's plan. Notes are plain text and never change the %.
+const NOTE_MAX = 200;
+let noteEditing = null;          // session id whose note box is open
+let noteDraft = "";              // what is typed in the open box, kept across redraws
+const noteSaving = new Set();
+
+function noteFor(sid) {
+  const n = state.notes.find((x) => x.player === me.id && x.session === sid);
+  return n ? String(n.note || "") : "";
+}
+function cleanNote(v) { return String(v || "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim(); }
+
+function noteHtml(s) {
+  const note = noteFor(s.id);
+  if (noteEditing === s.id) {
+    return `
+      <div class="note note-edit" data-note-box="${s.id}">
+        <label class="note-label" for="note-input-${s.id}">Did anything differently? <span>(optional)</span></label>
+        <textarea id="note-input-${s.id}" class="note-input" data-note-input="${s.id}" maxlength="${NOTE_MAX}" rows="2"
+          placeholder="e.g. did 8kg instead of 10kg, or skipped the jump version">${esc(noteDraft)}</textarea>
+        <div class="note-row">
+          <span class="note-count" data-note-count="${s.id}"></span>
+          <button class="note-btn" type="button" data-note-cancel="${s.id}">Cancel</button>
+          ${note ? `<button class="note-btn note-clear" type="button" data-note-clear="${s.id}">Clear note</button>` : ""}
+          <button class="note-btn note-save" type="button" data-note-save="${s.id}">Save note</button>
+        </div>
+        <p class="note-msg" data-note-msg="${s.id}" role="status"></p>
+      </div>`;
+  }
+  if (note) {
+    return `
+      <div class="note note-has">
+        <div class="note-text"><span class="note-tag">Changed:</span> ${esc(note)}</div>
+        <button class="note-link" type="button" data-note-edit="${s.id}" aria-label="Edit your note for ${esc(s.name)}">Edit</button>
+      </div>`;
+  }
+  return `
+    <div class="note">
+      <button class="note-link note-add" type="button" data-note-edit="${s.id}">&#9998; Add a note if you changed anything</button>
+    </div>`;
+}
+
+function fillNoteEditor(sid, focus) {
+  const input = document.querySelector(`[data-note-input="${sid}"]`);
+  if (!input) return;
+  input.value = noteDraft;
+  updateNoteCount(sid);
+  if (focus) { try { input.focus(); input.setSelectionRange(input.value.length, input.value.length); } catch (e) { /* ignore */ } }
+}
+function updateNoteCount(sid) {
+  const input = document.querySelector(`[data-note-input="${sid}"]`);
+  const count = document.querySelector(`[data-note-count="${sid}"]`);
+  if (input && count) count.textContent = `${input.value.length}/${NOTE_MAX}`;
+}
+function openNoteEditor(sid) {
+  noteEditing = sid;
+  noteDraft = noteFor(sid);
+  renderPlan();
+  fillNoteEditor(sid, true);
+}
+function closeNoteEditor() {
+  noteEditing = null;
+  renderPlan();
+}
+function setLocalNote(sid, note) {
+  state.notes = state.notes.filter((x) => !(x.player === me.id && x.session === sid));
+  if (note) state.notes.push({ player: me.id, session: sid, note });
+}
+async function saveNote(sid, value) {
+  if (noteSaving.has(sid)) return;
+  const note = cleanNote(value);
+  if (note.length > NOTE_MAX) {
+    const msg = document.querySelector(`[data-note-msg="${sid}"]`);
+    if (msg) msg.textContent = `Notes can be at most ${NOTE_MAX} characters.`;
+    return;
+  }
+  if (note === noteFor(sid)) { closeNoteEditor(); return; }   // nothing changed: no write
+  noteSaving.add(sid);
+  const btn = document.querySelector(`[data-note-save="${sid}"]`);
+  if (btn) btn.disabled = true;
+  try {
+    const r = await api("/note", { player: me.id, session: sid, note });
+    setLocalNote(sid, typeof r.note === "string" ? r.note : "");
+    noteEditing = null;
+    renderPlan();
+    toast(note ? "Note saved." : "Note cleared.");
+  } catch (e) {
+    const msg = document.querySelector(`[data-note-msg="${sid}"]`);
+    if (msg) msg.textContent = e.message;
+    else toast(e.message);
+  } finally {
+    noteSaving.delete(sid);
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -425,19 +523,31 @@ async function start() {
     showTab("plan");
     renderAll();
   });
-  $("#switch-player").addEventListener("click", () => { saveMe(null); me = null; showPicker(); });
+  $("#switch-player").addEventListener("click", () => { noteEditing = null; saveMe(null); me = null; showPicker(); });
   document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
   $("#week-bar").addEventListener("click", (e) => {
     const b = e.target.closest(".week-btn");
     if (!b) return;
     week = Number(b.dataset.week);
+    noteEditing = null;
     renderPlan();
   });
   $("#sessions").addEventListener("click", (e) => {
+    const edit = e.target.closest("[data-note-edit]");
+    if (edit) { openNoteEditor(edit.dataset.noteEdit); return; }
+    const cancel = e.target.closest("[data-note-cancel]");
+    if (cancel) { closeNoteEditor(); return; }
+    const clear = e.target.closest("[data-note-clear]");
+    if (clear) { saveNote(clear.dataset.noteClear, ""); return; }
+    const save = e.target.closest("[data-note-save]");
+    if (save) { const sid = save.dataset.noteSave; saveNote(sid, document.querySelector(`[data-note-input="${sid}"]`).value); return; }
     const tick = e.target.closest("[data-tick]");
     if (tick) { toggleTick(tick.dataset.tick); return; }
     const card = e.target.closest(".sess");
     if (card) openDetail(card.dataset.id);
+  });
+  $("#sessions").addEventListener("input", (e) => {
+    if (e.target.matches("[data-note-input]")) { noteDraft = e.target.value; updateNoteCount(e.target.dataset.noteInput); }
   });
   $("#sessions").addEventListener("keydown", (e) => {
     if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("sess")) { e.preventDefault(); openDetail(e.target.dataset.id); }
