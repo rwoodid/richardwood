@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#191919">
+  <title>Richard Wood</title>
+  <link rel="icon" href="fitness/crest.png">
+  <style>
+    @font-face { font-family: "Fjalla One"; src: url("fitness/fonts/FjallaOne-Regular.ttf"); font-display: swap; }
+    @font-face { font-family: "Inter"; font-weight: 400; src: url("fitness/fonts/Inter-400.ttf"); font-display: swap; }
+    @font-face { font-family: "Inter"; font-weight: 600; src: url("fitness/fonts/Inter-600.ttf"); font-display: swap; }
+    @font-face { font-family: "Inter"; font-weight: 700; src: url("fitness/fonts/Inter-700.ttf"); font-display: swap; }
+
+    :root {
+      --bg: #191919;
+      --card: #2a2a2a;
+      --red: #FF0000;
+      --red-dark: #CC0000;
+      --gold: #F5C000;
+      --grey-1: #EEEEEE;
+      --grey-2: #DADADA;
+      --grey-4: #404040;
+      --heading: "Fjalla One", "Arial Narrow", Impact, sans-serif;
+      --body: "Inter", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--grey-1);
+      font-family: var(--body);
+      font-size: 15px;
+      border-left: 8px solid var(--red);
+    }
+
+    header {
+      margin: 0 24px;
+      padding: 28px 0 16px;
+      border-bottom: 1px solid var(--gold);
+    }
+
+    h1 {
+      margin: 0;
+      font-family: var(--heading);
+      font-weight: 400;
+      font-size: 42px;
+      line-height: 1;
+      text-transform: uppercase;
+      color: #fff;
+    }
+
+    .kicker {
+      margin: 0 0 6px;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: var(--gold);
+    }
+
+    main {
+      margin: 0 24px;
+      padding: 24px 0 40px;
+      display: grid;
+      gap: 14px;
+      max-width: 640px;
+    }
+
+    a.card {
+      display: block;
+      background: var(--card);
+      color: inherit;
+      text-decoration: none;
+      border-radius: 12px;
+      border-top: 4px solid var(--red);
+      padding: 18px 18px 16px;
+    }
+
+    a.card:hover, a.card:focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 2px;
+    }
+
+    a.card h2 {
+      margin: 0;
+      font-family: var(--heading);
+      font-weight: 400;
+      font-size: 28px;
+      text-transform: uppercase;
+      color: #fff;
+    }
+
+    a.card p {
+      margin: 6px 0 0;
+      color: var(--grey-2);
+      line-height: 1.4;
+    }
+
+    a.card .go {
+      display: inline-block;
+      margin-top: 12px;
+      font-family: var(--heading);
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      font-size: 16px;
+      color: var(--gold);
+    }
+
+    @media (max-width: 700px) {
+      body { border-left-width: 5px; }
+      header, main { margin-left: 12px; margin-right: 12px; }
+      h1 { font-size: 32px; }
+      a.card h2 { font-size: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <p class="kicker">richardwood.uk</p>
+    <h1>Richard Wood</h1>
+  </header>
+  <main>
+    <a class="card" href="/fitness/">
+      <h2>Road to Fulham</h2>
+      <p>Christmas Fitness Challenge</p>
+      <span class="go">Open fitness &rarr;</span>
+    </a>
+    <a class="card" href="/team/">
+      <h2>Matchday Selector</h2>
+      <p>Squad, team and set pieces</p>
+      <span class="go">Open selector &rarr;</span>
+    </a>
+  </main>
+</body>
+</html>
