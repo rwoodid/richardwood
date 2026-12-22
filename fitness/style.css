@@ -507,3 +507,43 @@ button.home-badge:active { transform: scale(.97); opacity: .8; }
 .gk-badge { position: absolute; top: 6px; right: 6px; z-index: 1; background: #191919; color: var(--gold); border: 1px solid var(--gold); border-radius: 4px; font: 700 10px var(--body); letter-spacing: .08em; padding: 1px 5px; }
 .gk-tag { display: inline-block; margin-left: 6px; vertical-align: middle; background: #191919; color: var(--gold); border: 1px solid var(--gold); border-radius: 4px; font: 700 10px var(--body); letter-spacing: .08em; padding: 0 4px; line-height: 1.5; }
 .pod-name .gk-tag { margin-left: 4px; }
+
+/* ---------------------------------------------------------------- check-in gate */
+.checkin-slot { max-width: 720px; margin: 14px auto 0; padding: 0 14px; }
+.checkin-card { position: relative; overflow: hidden; background: var(--card); border-radius: 16px; border-top: 5px solid var(--gold); padding: 18px 18px 16px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.checkin-card h2 { margin: 0 0 4px; font-family: var(--heading); font-weight: 400; font-size: 28px; text-transform: uppercase; color: var(--gold); letter-spacing: .02em; }
+.checkin-hello { margin: 0 0 12px; font-size: 15px; color: var(--grey-1); }
+.checkin-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+.checkin-list li { display: flex; gap: 10px; align-items: flex-start; background: var(--bg); border-radius: 10px; padding: 9px 11px; font-size: 14.5px; line-height: 1.4; }
+.checkin-list .ci-ico { flex: none; width: 24px; text-align: center; font-size: 17px; line-height: 1.3; }
+.checkin-list b { color: var(--gold); }
+.checkin-go { width: 100%; font-size: 19px; padding: 15px 12px; border-radius: 12px; }
+.checkin-msg { margin: 8px 0 0; text-align: center; color: #ff8a8a; font-size: 14px; }
+.checkin-msg:empty { display: none; }
+.checkin-pill { display: inline-flex; align-items: center; gap: 6px; background: transparent; border: 2px solid var(--gold); color: var(--gold); border-radius: 99px; padding: 5px 14px 4px; font-family: var(--heading); font-size: 16px; letter-spacing: .04em; cursor: pointer; }
+.checkin-pill:hover { background: rgba(245,192,0,.12); }
+.checkin-close { width: 100%; }
+.checkin-done { text-align: center; padding: 6px 0 2px; }
+.checkin-done .big { font-size: 44px; line-height: 1; }
+.checkin-done h2 { margin-top: 6px; }
+body.gate-locked nav.tabs, body.gate-locked main { opacity: .32; pointer-events: none; filter: grayscale(.6); user-select: none; transition: opacity .3s; }
+
+/* coach: check-ins panel */
+.checkins { background: var(--card); border-radius: 12px; padding: 12px 12px 6px; margin-bottom: 14px; border-left: 4px solid var(--gold); }
+.checkins-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.checkins-head h2 { margin: 0; font-family: var(--heading); font-weight: 400; font-size: 22px; text-transform: uppercase; color: var(--gold); }
+.checkins-count { font-family: var(--heading); font-size: 20px; color: var(--grey-1); }
+.checkins-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12.5px; color: var(--grey-2); margin-bottom: 8px; }
+.checkins-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+.ci-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--grey-4); }
+.ci-row .row-photo { flex: none; }
+.ci-main { flex: 1; min-width: 0; }
+.ci-name { font-weight: 700; font-size: 14.5px; }
+.ci-seen { font-size: 12.5px; color: var(--grey-2); margin-top: 1px; }
+.ci-status { flex: none; max-width: 46%; font-size: 12.5px; font-weight: 700; border-radius: 99px; padding: 4px 10px 3px; text-align: center; }
+.ci-status.in { background: rgba(111,220,140,.16); color: var(--green); }
+.ci-status.opened { background: rgba(245,192,0,.16); color: var(--gold); }
+.ci-status.never { background: rgba(255,0,0,.16); color: #ff7b7b; }
+.dot-in { background: var(--green); } .dot-opened { background: var(--gold); } .dot-never { background: #ff5b5b; }
+
+body.choosing .checkin-slot, body.coach-mode .checkin-slot { display: none !important; }

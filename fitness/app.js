@@ -229,7 +229,9 @@ function switchPlayer() {
   noteEditing = null;
   saveMe(null);
   me = null;
+  checkinOpen = false;
   showPicker();
+  renderCheckin();
   window.scrollTo(0, 0);
 }
 // The badge in the coach view or on the coach PIN screen: back to the players' page. The coach stays logged in.
@@ -672,6 +674,114 @@ function renderAll() {
   if (notesOpenFor) { if (notesOf(notesOpenFor).length) openNotesPanel(notesOpenFor); else closeNotesPanel(); }
 }
 
+// ---------------------------------------------------------------- check-in gate ("Before you start")
+// Until a player taps "I've read this and I'm in", her plan, extra work and league table are visible but greyed out.
+// The check-in is saved on the server, so it counts on any device. Opening her page also records "last seen".
+const checkin = {};        // player id -> {known, checked_in, checked_in_at, failed}
+let checkinOpen = false;   // the read-only explainer, reopened from the "Checked in" pill
+let checkinBusy = false;
+let checkinJustDone = false;
+const checkinInfo = (id) => checkin[id] || (checkin[id] = { known: false, checked_in: false, checked_in_at: null, failed: false });
+const gateLocked = () => !!me && !checkinInfo(me.id).checked_in && !checkinInfo(me.id).failed;
+
+function checkinItemsHtml() {
+  const gk = isKeeper(me);
+  const items = [
+    ["&#127942;", "The <b>Road to Fulham</b> Christmas Fitness Challenge runs from <b>21 Dec to 3 Jan</b>."],
+    gk ? ["&#128690;", "As a goalkeeper you have <b>8 sessions</b>: conditioning on the bike and gym. No speed sessions."]
+       : ["&#128203;", "You have <b>11 sessions</b> across the two weeks: speed, gym and conditioning."],
+  ];
+  if (!gk) items.push(["&#9889;", "<b>Speed before gym:</b> always do the speed session before a gym session."]);
+  items.push(["&#127894;&#65039;", "Tick a session when you've done it. It shows as <b>Submitted</b> until a coach approves it, then you get a <b>rosette</b>."]);
+  items.push(["&#9998;", "Changed or swapped anything? Add a <b>note</b> to that session so your coach knows."]);
+  items.push(["&#10133;", "Did something extra, like a run, match or class? Log it under <b>Extra Work</b>."]);
+  return '<ul class="checkin-list">' + items.map((it) => '<li><span class="ci-ico">' + it[0] + '</span><span>' + it[1] + '</span></li>').join("") + '</ul>';
+}
+
+function renderCheckin() {
+  const slot = $("#checkin-slot");
+  if (!slot) return;
+  const locked = gateLocked();
+  document.body.classList.toggle("gate-locked", locked);
+  for (const el of [document.querySelector("nav.tabs"), document.querySelector("main")]) {
+    if (!el) continue;
+    if (locked) { el.setAttribute("aria-disabled", "true"); el.setAttribute("inert", ""); }
+    else { el.removeAttribute("aria-disabled"); el.removeAttribute("inert"); }
+  }
+  if (!me || coachMode) { slot.hidden = true; slot.innerHTML = ""; return; }
+  const info = checkinInfo(me.id);
+  if (!info.checked_in) {
+    if (info.failed) { slot.hidden = true; slot.innerHTML = ""; return; }
+    slot.hidden = false;
+    slot.innerHTML = '<div class="checkin-card" id="checkin-card" role="region" aria-labelledby="checkin-title">' +
+      '<h2 id="checkin-title">Before you start</h2>' +
+      '<p class="checkin-hello">Hi ' + esc(firstName(me)) + '! Please read this quick guide first. Your plan is underneath, greyed out until you tap the button.</p>' +
+      checkinItemsHtml() +
+      '<button class="btn btn-primary checkin-go" id="checkin-go" type="button"' + (checkinBusy ? " disabled" : "") + '>' + (checkinBusy ? "Saving&hellip;" : "&#128077; I've read this and I'm in") + '</button>' +
+      '<p class="checkin-msg" id="checkin-msg" role="status"></p></div>';
+    return;
+  }
+  slot.hidden = false;
+  if (checkinJustDone) {
+    slot.innerHTML = '<div class="checkin-card checkin-done" id="checkin-card"><div class="big">&#127881;</div><h2>You\'re in, ' + esc(firstName(me)) + '!</h2><p class="checkin-hello">Your plan is unlocked. Let\'s go for Fulham away!</p></div>';
+    addConfetti($("#checkin-card"));
+    return;
+  }
+  if (checkinOpen) {
+    slot.innerHTML = '<div class="checkin-card" id="checkin-card" role="region" aria-labelledby="checkin-title">' +
+      '<h2 id="checkin-title">Before you start</h2>' +
+      '<p class="checkin-hello">&#10003; You checked in' + (info.checked_in_at ? " on " + esc(fmtWhen(info.checked_in_at)) : "") + '. Here is the guide again.</p>' +
+      checkinItemsHtml() +
+      '<button class="btn btn-ghost checkin-close" id="checkin-close" type="button">Close</button></div>';
+    return;
+  }
+  slot.innerHTML = '<button class="checkin-pill" id="checkin-pill" type="button" aria-expanded="false">&#10003; Checked in</button>';
+}
+
+async function loadCheckin() {
+  if (!me) return;
+  const id = me.id;
+  const info = checkinInfo(id);
+  try {
+    const r = await api("/seen", { player: id });
+    info.known = true; info.failed = false;
+    info.checked_in = !!r.checked_in; info.checked_in_at = r.checked_in_at || null;
+  } catch (e) {
+    // Can't reach the server: don't leave her stuck behind the gate.
+    if (!info.known) info.failed = true;
+  }
+  if (me && me.id === id) renderCheckin();
+}
+
+async function doCheckin() {
+  if (!me || checkinBusy) return;
+  const id = me.id;
+  checkinBusy = true;
+  renderCheckin();
+  try {
+    const r = await api("/checkin", { player: id });
+    const info = checkinInfo(id);
+    info.known = true; info.failed = false; info.checked_in = true; info.checked_in_at = r.checked_in_at || null;
+    checkinBusy = false;
+    checkinJustDone = true;
+    renderCheckin();
+    setTimeout(() => { checkinJustDone = false; renderCheckin(); }, 2600);
+  } catch (e) {
+    checkinBusy = false;
+    renderCheckin();
+    const m = $("#checkin-msg");
+    if (m) m.textContent = e.message || "Could not save. Check your connection and try again.";
+  }
+}
+
+function setupCheckin() {
+  $("#checkin-slot").addEventListener("click", (e) => {
+    if (e.target.closest("#checkin-go")) { doCheckin(); return; }
+    if (e.target.closest("#checkin-pill")) { checkinOpen = true; renderCheckin(); return; }
+    if (e.target.closest("#checkin-close")) { checkinOpen = false; renderCheckin(); }
+  });
+}
+
 // ---------------------------------------------------------------- start
 async function start() {
   renderPicker();
@@ -685,6 +795,9 @@ async function start() {
     showTab("plan");
     renderAll();
     checkCelebrations();
+    checkinOpen = false;
+    renderCheckin();
+    loadCheckin();
   };
   $("#pick-grid").addEventListener("click", pickPlayer);
   $("#pick-grid-gk").addEventListener("click", pickPlayer);
@@ -745,10 +858,11 @@ async function start() {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) return;
     if (coachMode && coachToken && !$("#coach-view").hidden) { coachRefresh(); return; }
-    if (me) refresh().then(() => { renderAll(); checkCelebrations(); }).catch(() => {});
+    if (me) { refresh().then(() => { renderAll(); checkCelebrations(); }).catch(() => {}); loadCheckin(); }
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#celebrate").hidden) closeCelebration(); });
   setupCoach();
+  setupCheckin();
 
   me = loadMe();
   if (me) hidePicker(); else showPicker();
@@ -760,7 +874,8 @@ async function start() {
   }
   renderAll();
   resetExtraWhen();
-  if (me) checkCelebrations();
+  renderCheckin();
+  if (me) { checkCelebrations(); loadCheckin(); }
 }
 start();
 
@@ -826,7 +941,10 @@ function showCelebration(list) {
     const s = sessionById(t.session);
     return "<li>" + rosetteSvg() + "<span>" + esc(s ? s.name : t.session) + " <small style=\"color:var(--grey-2);font-weight:400\">Week " + (s ? s.week : "") + "</small></span><small>" + esc(approvalLabel(t)) + "</small></li>";
   }).join("");
-  const card = $(".celebrate-card");
+  addConfetti($(".celebrate-card"));
+  $("#celebrate").hidden = false;
+}
+function addConfetti(card) {
   card.querySelectorAll(".confetti").forEach((c) => c.remove());
   const colours = ["#FF0000", "#F5C000", "#6fdc8c", "#ffffff"];
   for (let i = 0; i < 22; i++) {
@@ -837,7 +955,6 @@ function showCelebration(list) {
     c.style.animationDelay = (Math.random() * 0.6) + "s";
     card.appendChild(c);
   }
-  $("#celebrate").hidden = false;
 }
 function closeCelebration() {
   $("#celebrate").hidden = true;
@@ -1000,6 +1117,31 @@ function coachItemHtml(t) {
   '</div>';
 }
 
+function renderCoachCheckins() {
+  const box = $("#coach-checkins");
+  if (!box || !coachState) return;
+  const list = coachState.checkins || [];
+  const players = coachState.players || [];
+  const real = players.filter((p) => !p.is_test);
+  const of = (pid) => list.find((c) => c.player === pid) || {};
+  const inCount = real.filter((p) => of(p.id).checked_in_at).length;
+  const rank = (p) => { const c = of(p.id); return c.checked_in_at ? 0 : (c.last_seen_at ? 1 : 2); };
+  const rows = players.slice().sort((a, b) => (a.is_test - b.is_test) || (rank(a) - rank(b)) || String(a.name).localeCompare(String(b.name)));
+  box.innerHTML = '<div class="checkins-head"><h2 id="checkins-title">Check-ins</h2><span class="checkins-count">' + inCount + '/' + real.length + ' in</span></div>' +
+    '<div class="checkins-legend"><span><i class="dot-in"></i>Checked in</span><span><i class="dot-opened"></i>Opened, not checked in</span><span><i class="dot-never"></i>Not opened yet</span></div>' +
+    rows.map((p) => {
+      const c = of(p.id);
+      let cls, label;
+      if (c.checked_in_at) { cls = "in"; label = "In &#10003; " + esc(fmtWhen(c.checked_in_at)); }
+      else if (c.last_seen_at) { cls = "opened"; label = "Opened, not checked in"; }
+      else { cls = "never"; label = "Not opened yet"; }
+      const photo = ALL_PLAYERS.some((x) => x.id === p.id) ? photoHtml(p) : "";
+      return '<div class="ci-row"><div class="row-photo">' + photo + '</div><div class="ci-main"><div class="ci-name">' + esc(coachName(p)) + (p.is_keeper ? ' <span class="gk-tag">GK</span>' : "") + '</div>' +
+        '<div class="ci-seen">' + (c.last_seen_at ? "Last seen " + esc(fmtWhen(c.last_seen_at)) : "Last seen: never") + '</div></div>' +
+        '<span class="ci-status ' + cls + '">' + label + '</span></div>';
+    }).join("");
+}
+
 function renderCoach() {
   if (!coachState) return;
   $("#coach-who").textContent = coachWho === "richard" ? "Logged in as Rich" : "Logged in as Eve";
@@ -1007,6 +1149,7 @@ function renderCoach() {
   const ticks = (coachState.ticks || []).slice();
   const pending = ticks.filter((t) => !isApproved(t));
   const approved = ticks.filter(isApproved);
+  renderCoachCheckins();
   $("#coach-stats").innerHTML = '<span class="coach-stat pend">' + pending.length + ' awaiting approval</span><span class="coach-stat appr">' + approved.length + ' approved</span>';
   const show = coachFilter === "pending" ? pending : coachFilter === "approved" ? approved : ticks;
   const when = (t) => new Date((coachFilter === "approved" ? t.approved_at : t.submitted_at) || t.submitted_at || 0).getTime();

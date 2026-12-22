@@ -38,6 +38,9 @@
     <button class="tab" id="tab-table" role="tab" data-tab="table">League table</button>
   </nav>
 
+  <!-- CHECK-IN GATE: "Before you start" until the player taps "I've read this and I'm in" -->
+  <div id="checkin-slot" class="checkin-slot" hidden></div>
+
   <main>
     <!-- MY PLAN -->
     <section id="panel-plan" class="panel">
@@ -190,6 +193,7 @@
         <button class="btn btn-ghost" id="coach-logout" type="button">Log out</button>
       </div>
       <div class="coach-stats" id="coach-stats"></div>
+      <section class="checkins" id="coach-checkins" aria-labelledby="checkins-title"></section>
       <div class="coach-filter" id="coach-filter">
         <button type="button" data-filter="pending" class="selected">Pending</button>
         <button type="button" data-filter="approved">Approved</button>
