@@ -18,7 +18,7 @@ const PLAYERS = [
   { id: "charlie-taylor", name: "Charlie Taylor", number: 6, cap: 799, mas: 111 },
   { id: "katie-sherwood", name: "Katie Sherwood", number: 2, cap: 799, mas: 111 },
   { id: "tianna-russell-cartwright", name: "Tianna Russell-Cartwright", number: 20, cap: 814, mas: 113 },
-  { id: "tori-st-clair", name: "Tori St-Clair", number: 7, cap: 814, mas: 113 },
+  { id: "tori-st-clair", name: "Tori St Clair", number: 7, cap: 814, mas: 113 },
   { id: "libby-waylen", name: "Libby Waylen", number: 15, cap: 833, mas: 116 },
   { id: "karly-norman", name: "Karly Norman", number: 19, cap: 833, mas: 116 },
   { id: "lacy-liggett", name: "Lacy Liggett", number: 13, cap: 838, mas: 116 },
@@ -28,6 +28,7 @@ const PLAYERS = [
   { id: "izzy-cook", name: "Izzy Cook", number: 10, cap: 896, mas: 124 },
   { id: "sky-bedwell", name: "Sky Bedwell", number: 27, cap: 896, mas: 124 },
   { id: "helena-diaz-butcher", name: "Helena Diaz-Butcher", number: 11, cap: 905, mas: 125 },
+  { id: "isla-clare", name: "Isla Clare", number: 21, cap: 909, mas: 126 },
   { id: "elise-clayton", name: "Elise Clayton", number: 22, cap: 909, mas: 126 },
 ];
 // Goalkeepers: shown in their own group in the picker, marked GK in the league table, 8 sessions.
@@ -219,7 +220,7 @@ function playerCard(p) {
     </button>`;
 }
 function renderPicker() {
-  $("#pick-grid").innerHTML = PLAYERS.map(playerCard).join("");
+  $("#pick-grid").innerHTML = PLAYERS.slice().sort((a, b) => a.number - b.number).map(playerCard).join("");
   const kg = $("#pick-grid-gk");
   if (kg) kg.innerHTML = KEEPERS.map(playerCard).join("");
 }
