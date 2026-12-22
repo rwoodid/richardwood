@@ -468,6 +468,35 @@ body.coach-mode > .site-header, body.coach-mode > .tabs, body.coach-mode > main,
 .coach-pin .coach-home { margin: 0 auto; justify-content: center; }
 .coach-home-text { display: block; }
 .coach-home .coach-who { display: block; }
-.coach-home-title { display: block; font-family: var(--heading); font-weight: 400; font-size: 26px; line-height: 1.1; text-transform: uppercase; color: #fff; }
+.coach-home-title { display: block; font-family: var(--heading); font-weight: 400; font-size: 26px; line-height: normal; text-transform: uppercase; color: #fff; }
 @media (prefers-reduced-motion: reduce) { .home-badge { transition: none; } .home-badge:active { transform: none; } }
 @media (max-width: 700px) { .home-badge .home-title { font-size: 25px; white-space: nowrap; } }
+
+/* ---------- Badge button: full reset so every browser (incl. Safari) shows the header as before ---------- */
+button.home-badge {
+  -webkit-appearance: none; appearance: none;
+  background: none; background-color: transparent; border: 0; padding: 0; margin: 0;
+  color: inherit; font: inherit; letter-spacing: inherit; text-align: inherit; text-transform: none;
+  box-shadow: none; opacity: 1;
+}
+button.home-badge::-moz-focus-inner { border: 0; padding: 0; }
+.home-badge .club { font-family: var(--body); font-weight: 700; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--gold); }
+.home-badge .home-title { margin: 2px 0 0; font-family: var(--heading); font-weight: 400; font-size: 40px; line-height: 1; letter-spacing: normal; text-transform: uppercase; color: #fff; }
+.home-badge .subtitle { margin-top: 3px; font-family: var(--heading); font-weight: 400; font-size: 17px; line-height: normal; letter-spacing: .08em; text-transform: uppercase; color: var(--grey-2); }
+.coach-home .coach-who { font-family: var(--body); font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+.coach-home-title { font-family: var(--heading); font-weight: 400; font-size: 26px; line-height: normal; letter-spacing: normal; text-transform: uppercase; color: #fff; }
+button.home-badge:active { transform: scale(.97); opacity: .8; }
+@media (max-width: 700px) {
+  .home-badge .club { font-size: 11px; }
+  .home-badge .home-title { font-size: 25px; white-space: nowrap; }
+  .home-badge .subtitle { font-size: 13px; }
+}
+
+/* ---------- Extra work: day and time ---------- */
+.extra-when { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.extra-when label { display: grid; gap: 6px; min-width: 0; }
+.extra-form input[type=date], .extra-form input[type=time] {
+  font: inherit; font-size: 16px; color: #fff; background: var(--bg); border: 1px solid var(--grey-4); border-radius: 8px;
+  padding: 10px 12px; width: 100%; min-width: 0; min-height: 44px; color-scheme: dark;
+}
+.extra-form input[type=date]:focus, .extra-form input[type=time]:focus { outline: 2px solid var(--gold); outline-offset: 1px; }

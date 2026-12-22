@@ -80,6 +80,16 @@
           <span class="control-label">Minutes</span>
           <input type="number" id="extra-minutes" inputmode="numeric" min="1" max="600" step="1" placeholder="e.g. 30" required>
         </label>
+        <div class="extra-when">
+          <label>
+            <span class="control-label">Day</span>
+            <input type="date" id="extra-date" min="2026-12-21" max="2027-01-03" required>
+          </label>
+          <label>
+            <span class="control-label">Time</span>
+            <input type="time" id="extra-time" step="300" required>
+          </label>
+        </div>
         <label>
           <span class="control-label">Note (optional)</span>
           <input type="text" id="extra-note" maxlength="200" placeholder="e.g. Easy 5k with Dad">

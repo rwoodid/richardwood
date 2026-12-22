@@ -440,7 +440,37 @@ function closeDetail() {
 
 // ---------------------------------------------------------------- extra work
 const KINDS = ["Run", "Bike", "Gym", "Match", "Class", "Walk", "Swim"];
-function myExtras() { return state.extras.filter((e) => e.player === me.id).slice().reverse(); }
+// newest first, by when the work was done (done_at; older rows fall back to the day)
+function extraWhen(e) { const t = e.done_at ? new Date(e.done_at).getTime() : new Date(e.done_on + "T12:00:00Z").getTime(); return Number.isFinite(t) ? t : 0; }
+function myExtras() { return state.extras.filter((e) => e.player === me.id).slice().sort((a, b) => extraWhen(b) - extraWhen(a) || b.id - a.id); }
+function fmtExtraWhen(e) {
+  if (!e.done_at) return fmtDate(e.done_on);
+  const d = new Date(e.done_at);
+  const day = d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/London" });
+  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/London" });
+  return day + " \u00b7 " + time;
+}
+// UK date and time now, as {date: "YYYY-MM-DD", time: "HH:MM"}, with the time rounded down to 5 minutes
+function ukNow() {
+  const parts = {};
+  for (const p of new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date())) parts[p.type] = p.value;
+  const m = Math.floor(Number(parts.minute) / 5) * 5;
+  return { date: parts.year + "-" + parts.month + "-" + parts.day, time: parts.hour + ":" + String(m).padStart(2, "0") };
+}
+const EXTRA_FROM = "2026-12-21", EXTRA_TO = "2027-01-03";
+function resetExtraWhen() {
+  const now = ukNow();
+  const date = $("#extra-date"), time = $("#extra-time");
+  if (!date || !time) return;
+  const today = state.today || now.date;
+  date.min = EXTRA_FROM;
+  date.max = today < EXTRA_TO ? today : EXTRA_TO;   // no future days
+  let d = now.date;
+  if (d < EXTRA_FROM) d = EXTRA_FROM;
+  if (d > date.max) d = date.max;
+  date.value = d;
+  time.value = now.time;
+}
 
 function renderExtra() {
   $("#kind-chips").innerHTML = KINDS.map((k) => `<button class="chip" type="button" data-kind="${k}">${k}</button>`).join("");
@@ -450,7 +480,7 @@ function renderExtra() {
   $("#extra-list").innerHTML = list.length ? list.map((e) => `
     <div class="extra-item">
       <div class="extra-mins">${e.minutes}<small>min</small></div>
-      <div class="extra-info"><div class="extra-kind">${esc(e.kind)}</div><div class="extra-meta">${esc(fmtDate(e.done_on))}${e.note ? " \u00b7 " + esc(e.note) : ""}</div></div>
+      <div class="extra-info"><div class="extra-kind">${esc(e.kind)}</div><div class="extra-meta">${esc(fmtExtraWhen(e))}${e.note ? " \u00b7 " + esc(e.note) : ""}</div></div>
       <button class="extra-del" type="button" data-del="${e.id}">Delete</button>
     </div>`).join("") : '<p class="empty">No extra work logged yet.</p>';
 }
@@ -461,14 +491,19 @@ async function saveExtra(ev) {
   const kind = $("#extra-kind").value.trim();
   const minutes = Number($("#extra-minutes").value);
   const note = $("#extra-note").value.trim();
+  const doneDate = $("#extra-date").value;
+  const doneTime = $("#extra-time").value;
   msg.className = "form-msg";
+  if (!doneDate || !doneTime) { msg.className = "form-msg fail"; msg.textContent = "Please pick the day and time you did it."; return; }
+  if (doneDate < EXTRA_FROM || doneDate > EXTRA_TO) { msg.className = "form-msg fail"; msg.textContent = "Please pick a day between 21 December and 3 January."; return; }
   if (!kind) { msg.className = "form-msg fail"; msg.textContent = "Please say what you did."; return; }
   if (!Number.isInteger(minutes) || minutes < 1 || minutes > 600) { msg.className = "form-msg fail"; msg.textContent = "Minutes must be a whole number from 1 to 600."; return; }
   $("#extra-save").disabled = true;
   try {
-    await api("/extra", { player: me.id, kind, minutes, note });
+    await api("/extra", { player: me.id, kind, minutes, note, done_date: doneDate, done_time: doneTime.slice(0, 5) });
     await refresh();
     $("#extra-kind").value = ""; $("#extra-minutes").value = ""; $("#extra-note").value = "";
+    resetExtraWhen();
     msg.textContent = "Saved! Extra work added.";
     renderAll();
   } catch (e) {
@@ -575,6 +610,7 @@ function showTab(name) {
   }
   window.scrollTo(0, 0);
   if (name === "table" || name === "plan") refresh().then(renderAll).catch(() => {});
+  if (name === "extra") resetExtraWhen();
 }
 
 function renderAll() {
@@ -670,6 +706,7 @@ async function start() {
     $("#pick-msg").textContent = "Could not load the latest results. Check your connection.";
   }
   renderAll();
+  resetExtraWhen();
   if (me) checkCelebrations();
 }
 start();
