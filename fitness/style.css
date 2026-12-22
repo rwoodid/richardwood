@@ -451,3 +451,23 @@ body.coach-mode > .site-header, body.coach-mode > .tabs, body.coach-mode > main,
 .row-name { font-size: 16px; }
 .row-pct { min-width: 52px; }
 .pend-pill { display: block; width: max-content; margin: 3px 0 0 auto; white-space: nowrap; }
+
+/* ---------- Club badge (and title) = back to the players' grid ---------- */
+.home-badge {
+  display: flex; align-items: center; gap: 16px; flex: 1; min-width: 0;
+  background: none; border: 0; padding: 0; margin: 0; color: inherit; font: inherit; text-align: left;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: 10px;
+  transition: transform .12s ease, opacity .12s ease;
+}
+.home-badge .titles { display: block; }
+.home-badge .club, .home-badge .subtitle, .home-badge .home-title { display: block; }
+.home-badge .home-title { margin: 2px 0 0; font-family: var(--heading); font-weight: 400; font-size: 40px; line-height: 1; text-transform: uppercase; color: #fff; }
+.home-badge:active { transform: scale(.97); opacity: .8; }
+.home-badge:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.coach-home { flex: none; gap: 12px; width: auto; }
+.coach-pin .coach-home { margin: 0 auto; justify-content: center; }
+.coach-home-text { display: block; }
+.coach-home .coach-who { display: block; }
+.coach-home-title { display: block; font-family: var(--heading); font-weight: 400; font-size: 26px; line-height: 1.1; text-transform: uppercase; color: #fff; }
+@media (prefers-reduced-motion: reduce) { .home-badge { transition: none; } .home-badge:active { transform: none; } }
+@media (max-width: 700px) { .home-badge .home-title { font-size: 25px; white-space: nowrap; } }

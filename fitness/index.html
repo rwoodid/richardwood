@@ -20,12 +20,14 @@
 
   <!-- HEADER: crest, club name, page title -->
   <header class="site-header">
-    <img class="crest" src="crest.png" alt="Swindon Town crest">
-    <div class="titles">
-      <div class="club">Swindon Town Women</div>
-      <h1>Road to Fulham</h1>
-      <div class="subtitle">Christmas Fitness Challenge</div>
-    </div>
+    <button class="home-badge" id="home-badge" type="button" aria-label="Back to players">
+      <img class="crest" src="crest.png" alt="Swindon Town crest">
+      <span class="titles">
+        <span class="club">Swindon Town Women</span>
+        <span class="home-title">Road to Fulham</span>
+        <span class="subtitle">Christmas Fitness Challenge</span>
+      </span>
+    </button>
     <div class="season">21 Dec &ndash; 3 Jan</div>
   </header>
 
@@ -152,7 +154,7 @@
   <!-- COACH: PIN screen and approval view -->
   <div class="coach-screen" id="coach-pin-screen" hidden>
     <form class="coach-pin" id="coach-pin-form" autocomplete="off">
-      <img class="crest" src="crest.png" alt="">
+      <button class="home-badge coach-home" type="button" data-coach-home aria-label="Back to players"><img class="crest" src="crest.png" alt="Swindon Town crest"></button>
       <h2>Coach</h2>
       <label for="coach-pin-input">Enter your coach PIN</label>
       <input id="coach-pin-input" type="password" inputmode="numeric" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="32" required>
@@ -165,11 +167,13 @@
   <div class="coach-screen" id="coach-view" hidden>
     <div class="coach-box">
       <div class="coach-head">
-        <img class="crest" src="crest.png" alt="">
-        <div>
-          <div class="coach-who" id="coach-who"></div>
-          <h2>Approvals</h2>
-        </div>
+        <button class="home-badge coach-home" type="button" data-coach-home aria-label="Back to players">
+          <img class="crest" src="crest.png" alt="Swindon Town crest">
+          <span class="coach-home-text">
+            <span class="coach-who" id="coach-who"></span>
+            <span class="coach-home-title">Approvals</span>
+          </span>
+        </button>
         <div class="spacer"></div>
         <button class="btn btn-ghost" id="coach-logout" type="button">Log out</button>
       </div>

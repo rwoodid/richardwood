@@ -190,6 +190,20 @@ function renderPicker() {
       <div class="names"><span class="first">${esc(p.name.split(" ")[0])}</span><span class="last">${esc(p.name.split(" ").slice(1).join(" "))}</span></div>
     </button>`).join("");
 }
+// "Not you? Switch player", and the club badge in the header: forget the remembered player and show the grid.
+function switchPlayer() {
+  noteEditing = null;
+  saveMe(null);
+  me = null;
+  showPicker();
+  window.scrollTo(0, 0);
+}
+// The badge in the coach view or on the coach PIN screen: back to the players' page. The coach stays logged in.
+function coachHome() {
+  leaveCoach();
+  showPicker();
+  window.scrollTo(0, 0);
+}
 function showPicker() {
   document.body.classList.add("choosing");
   $("#pick-screen").hidden = false;
@@ -585,7 +599,8 @@ async function start() {
     renderAll();
     checkCelebrations();
   });
-  $("#switch-player").addEventListener("click", () => { noteEditing = null; saveMe(null); me = null; showPicker(); });
+  $("#switch-player").addEventListener("click", switchPlayer);
+  $("#home-badge").addEventListener("click", switchPlayer);
   document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
   $("#week-bar").addEventListener("click", (e) => {
     const b = e.target.closest(".week-btn");
@@ -968,6 +983,7 @@ function setupCoach() {
   $("#coach-pin-form").addEventListener("submit", submitCoachPin);
   $("#coach-pin-back").addEventListener("click", leaveCoach);
   $("#coach-exit").addEventListener("click", leaveCoach);
+  document.querySelectorAll("[data-coach-home]").forEach((b) => b.addEventListener("click", coachHome));
   $("#coach-logout").addEventListener("click", () => { clearCoachToken(); coachToken = null; coachState = null; showCoachPin(""); });
   $("#coach-filter").addEventListener("click", (e) => {
     const b = e.target.closest("[data-filter]");
