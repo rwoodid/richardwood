@@ -133,7 +133,7 @@ function detailHtml(s, me) {
 }
 
 // ---------------------------------------------------------------- state
-let state = { today: null, ticks: [], extras: [], notes: [] };
+let state = { today: null, ticks: [], extras: [], notes: [], coach_notes: [] };
 let me = null;
 let week = null;
 let openSession = null;
@@ -160,7 +160,7 @@ async function api(route, body) {
 
 async function refresh() {
   const data = await api("/state");
-  state = { today: data.today, ticks: data.ticks || [], extras: data.extras || [], notes: data.notes || [] };
+  state = { today: data.today, ticks: data.ticks || [], extras: data.extras || [], notes: data.notes || [], coach_notes: data.coach_notes || [] };
 }
 
 let toastTimer = null;
@@ -220,16 +220,23 @@ function cheerText(done) {
 }
 
 function renderPlan() {
-  const done = myTicks().length;
-  const pct = pctOf(done);
+  const mine = myTicks();
+  const done = mine.length;
+  const approved = mine.filter(isApproved).length;
+  const submitted = done - approved;
+  const pct = pctOf(approved);
   const ring = $("#ring");
   ring.style.setProperty("--p", String(pct));
-  ring.classList.toggle("full", done === TOTAL);
+  ring.classList.toggle("full", approved === TOTAL);
   $("#ring-pct").textContent = pct + "%";
-  $("#ring-count").textContent = `${done} of ${TOTAL}`;
+  $("#ring-count").textContent = `${approved} of ${TOTAL} approved`;
+  let sub = $("#ring-sub");
+  if (!sub) { sub = document.createElement("small"); sub.id = "ring-sub"; sub.className = "ring-sub"; $("#ring-count").after(sub); }
+  sub.textContent = submitted ? `+${submitted} submitted` : "";
+  sub.hidden = !submitted;
   $("#who-name").textContent = me.name;
   $("#who-photo").innerHTML = photoHtml(me);
-  $("#cheer").innerHTML = cheerText(done);
+  $("#cheer").innerHTML = cheerText(approved) + (submitted ? ` <span class="status-submitted">${submitted} submitted</span>, waiting for a coach to approve.` : "");
 
   if (week === null) week = currentWeek();
   document.querySelectorAll(".week-btn").forEach((b) => b.classList.toggle("selected", Number(b.dataset.week) === week));
@@ -239,19 +246,24 @@ function renderPlan() {
     let sub = esc(s.sug);
     if (s.name === "Capacity") sub = `Your target: <span class="target">${me.cap} m</span> per 4 min rep &middot; ` + sub;
     if (s.name === "MAS") sub = `Your target: <span class="target">${me.mas} m</span> per 30s &middot; ` + sub;
-    if (t) sub = `<span class="sess-done-on">&#10003; Done ${esc(fmtDate(t.done_on))}</span>`;
+    const approved = isApproved(t);
+    if (t) sub = approved ? approvedHtml(t) + ` <span class="sess-done-on">&middot; Done ${esc(fmtDate(t.done_on))}</span>`
+      : `<span class="status-submitted">&#10003; Submitted</span> <span class="sess-done-on">&middot; ${esc(fmtDate(t.done_on))} &middot; awaiting approval</span>`;
     return `
-      <div class="sess type-${s.type} ${t ? "done" : ""}" data-id="${s.id}" role="button" tabindex="0" aria-label="${esc(s.name)}: see the session">
+      <div class="sess type-${s.type} ${t ? (approved ? "approved done" : "submitted") : ""}" data-id="${s.id}" role="button" tabindex="0" aria-label="${esc(s.name)}: see the session">
         <div class="sess-type"></div>
         <div class="sess-main">
           <div class="sess-kind">${esc(s.kind)}</div>
           <div class="sess-name">${esc(s.name)}</div>
           <div class="sess-sub">${sub}</div>
         </div>
-        <button class="sess-tick" type="button" data-tick="${s.id}" aria-pressed="${t ? "true" : "false"}" aria-label="${t ? "Untick" : "Tick"} ${esc(s.name)}">
-          <span class="tick-box">&#10003;</span><small>${t ? "Done" : "Tick"}</small>
-        </button>
+        ${approved
+          ? `<div class="sess-tick approved-tick" aria-label="${esc(approvalLabel(t))}: ${esc(s.name)}"><span class="rosette-slot">${rosetteSvg()}</span><small>Approved</small></div>`
+          : `<button class="sess-tick" type="button" data-tick="${s.id}" aria-pressed="${t ? "true" : "false"}" aria-label="${t ? "Untick" : "Tick"} ${esc(s.name)}">
+          <span class="tick-box">&#10003;</span><small>${t ? "Submitted" : "Tick"}</small>
+        </button>`}
       </div>
+      ${coachNoteHtml(s.id)}
       ${noteHtml(s)}`;
   }).join("");
   $("#rtt-note").hidden = week !== 2;
@@ -260,6 +272,7 @@ function renderPlan() {
 async function toggleTick(sid) {
   if (pending.has(sid)) return;
   const was = !!tickFor(sid);
+  if (was && isApproved(tickFor(sid))) { toast("A coach has approved this session, so it cannot be unticked."); return; }
   pending.add(sid);
   // show the change straight away, then confirm with the server
   if (was) state.ticks = state.ticks.filter((t) => !(t.player === me.id && t.session === sid));
@@ -270,7 +283,7 @@ async function toggleTick(sid) {
     await api("/tick", { player: me.id, session: sid, done: !was });
     await refresh();
     const done = myTicks().length;
-    if (!was) toast(done === TOTAL ? "100%! All 11 sessions done. Brilliant!" : `Nice one! ${done} of 11 done (${pctOf(done)}%)`);
+    if (!was) toast(done === TOTAL ? "All 11 sessions submitted. Brilliant! A coach will approve them." : `Submitted! ${done} of 11 sent (${pctOf(done)}%), waiting for approval`);
   } catch (e) {
     toast(e.message);
     try { await refresh(); } catch (_e) { /* keep optimistic view */ }
@@ -394,9 +407,16 @@ function openDetail(sid) {
 function updateDetailTick() {
   const t = tickFor(openSession);
   const b = $("#detail-tick");
-  b.textContent = t ? "Done \u2713  (tap to untick)" : "Mark as done";
-  b.classList.toggle("btn-done", !!t);
+  const appr = isApproved(t);
+  b.innerHTML = appr ? approvedHtml(t) : t ? "Submitted &#10003;  (tap to untick)" : "Mark as done";
+  b.disabled = appr;
+  b.classList.toggle("btn-locked", appr);
+  b.classList.toggle("btn-done", !!t && !appr);
   b.classList.toggle("btn-primary", !t);
+  let st = $("#detail-status");
+  if (!st) { st = document.createElement("div"); st.id = "detail-status"; st.className = "detail-status"; $("#detail-body").before(st); }
+  st.innerHTML = (t ? (appr ? "" : '<span class="status-submitted">Submitted &middot; awaiting a coach\'s approval</span>') : "") + coachNoteHtml(openSession);
+  st.hidden = !st.innerHTML;
 }
 function closeDetail() {
   openSession = null;
@@ -456,9 +476,10 @@ async function deleteExtra(id) {
 // ---------------------------------------------------------------- league table
 function standings() {
   const rows = PLAYERS.map((p) => {
-    const done = state.ticks.filter((t) => t.player === p.id).length;
+    const ticks = state.ticks.filter((t) => t.player === p.id);
+    const done = ticks.filter(isApproved).length;
     const ex = state.extras.filter((e) => e.player === p.id);
-    return { p, done, pct: pctOf(done), extras: ex.length, mins: ex.reduce((a, e) => a + e.minutes, 0) };
+    return { p, done, pending: ticks.length - done, pct: pctOf(done), extras: ex.length, mins: ex.reduce((a, e) => a + e.minutes, 0) };
   });
   rows.sort((a, b) => b.pct - a.pct || b.extras - a.extras || a.p.name.localeCompare(b.p.name));
   let rank = 0;
@@ -472,13 +493,13 @@ function standings() {
 function renderTable() {
   const rows = standings();
   const medal = { 1: "\ud83e\udd47", 2: "\ud83e\udd48", 3: "\ud83e\udd49" };
-  const top = rows.filter((r) => r.rank <= 3 && r.done + r.extras > 0);
+  const top = rows.filter((r) => r.rank <= 3 && r.done + r.pending + r.extras > 0);
   const order = [2, 1, 3];
   $("#podium").innerHTML = top.length ? order.map((rk) => {
     const r = top.find((x) => x.rank === rk);
     if (!r) return "";
     return `<div class="pod p${rk}"><div class="pod-rank">${medal[rk]}</div><div class="pod-photo">${photoHtml(r.p)}</div>
-      <div class="pod-name">${esc(r.p.name)}</div><div class="pod-pct">${r.pct}%</div></div>`;
+      <div class="pod-name">${esc(r.p.name)}</div><div class="pod-pct">${r.pct}%</div>${r.pending ? `<div class="pod-pend">+${r.pending} pending</div>` : ""}</div>`;
   }).join("") : "";
   $("#table").innerHTML = rows.map((r) => `
     <div class="row ${me && r.p.id === me.id ? "me" : ""} ${r.done === TOTAL ? "full" : ""}">
@@ -486,11 +507,11 @@ function renderTable() {
       <div class="row-photo">${photoHtml(r.p)}</div>
       <div class="row-main">
         <div class="row-name">${esc(r.p.name)}${me && r.p.id === me.id ? '<span class="you">YOU</span>' : ""}</div>
-        <div class="bar"><i style="width:${r.pct}%"></i></div>
-        <div class="row-sub">${r.done} of 11 sessions${r.extras ? ` \u00b7 +${r.extras} extra${r.extras === 1 ? "" : "s"} (${r.mins} min)` : ""}</div>
+        <div class="bar"><i style="width:${r.pct}%"></i><span class="bar-pending" style="width:${pctOf(Math.min(r.pending, TOTAL - r.done))}%"></span></div>
+        <div class="row-sub">${r.done} of 11 approved${r.pending ? ` <span class="pend-pill">${r.pending} pending</span>` : ""}${r.extras ? ` \u00b7 +${r.extras} extra${r.extras === 1 ? "" : "s"} (${r.mins} min)` : ""}</div>
       </div>
       ${notesMarker(r.p)}
-      <div class="row-pct">${r.pct}%</div>
+      <div class="row-pct">${r.pct}%<small>approved</small></div>
     </div>`).join("");
 }
 
@@ -562,6 +583,7 @@ async function start() {
     hidePicker();
     showTab("plan");
     renderAll();
+    checkCelebrations();
   });
   $("#switch-player").addEventListener("click", () => { noteEditing = null; saveMe(null); me = null; showPicker(); });
   document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
@@ -616,7 +638,13 @@ async function start() {
     const d = e.target.closest("[data-del]");
     if (d) deleteExtra(Number(d.dataset.del));
   });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && me) refresh().then(renderAll).catch(() => {}); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    if (coachMode && coachToken && !$("#coach-view").hidden) { coachRefresh(); return; }
+    if (me) refresh().then(() => { renderAll(); checkCelebrations(); }).catch(() => {});
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#celebrate").hidden) closeCelebration(); });
+  setupCoach();
 
   me = loadMe();
   if (me) hidePicker(); else showPicker();
@@ -627,5 +655,357 @@ async function start() {
     $("#pick-msg").textContent = "Could not load the latest results. Check your connection.";
   }
   renderAll();
+  if (me) checkCelebrations();
 }
 start();
+
+// ---------------------------------------------------------------- approval (submitted -> approved by a coach)
+let rosetteSeq = 0;
+// A prize rosette drawn as inline SVG in club red, gold and green.
+function rosetteSvg() {
+  const id = "ros" + (++rosetteSeq);
+  let petals = "";
+  for (let i = 0; i < 16; i++) petals += '<circle cx="24" cy="8.5" r="6.2" transform="rotate(' + (i * 22.5) + ' 24 24)"/>';
+  return '<svg class="rosette" viewBox="0 0 48 58" aria-hidden="true" focusable="false">' +
+    '<defs><radialGradient id="' + id + '" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#FFE27A"/><stop offset="1" stop-color="#D9A400"/></radialGradient></defs>' +
+    '<path d="M15 36 L10 57 L18 52 L22 57 L24 38 Z" fill="#CC0000"/>' +
+    '<path d="M33 36 L38 57 L30 52 L26 57 L24 38 Z" fill="#FF0000"/>' +
+    '<g fill="#FF0000" stroke="#B30000" stroke-width=".6">' + petals + '</g>' +
+    '<circle cx="24" cy="24" r="14.5" fill="#1f6b35" stroke="#F5C000" stroke-width="2"/>' +
+    '<circle cx="24" cy="24" r="11" fill="url(#' + id + ')"/>' +
+    '<path d="M18.5 24.5 L22.3 28.2 L29.8 20.2" fill="none" stroke="#1f6b35" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '</svg>';
+}
+function isApproved(t) { return !!(t && t.approved_by); }
+function approvalLabel(t) { return t && t.approved_by === "richard" ? "Approved by Rich" : "Eve Approved"; }
+function approvedHtml(t) { return '<span class="status-approved">' + rosetteSvg() + esc(approvalLabel(t)) + '</span>'; }
+function coachNoteFor(pid, sid) {
+  const n = (state.coach_notes || []).find((x) => x.player === pid && x.session === sid);
+  return n ? String(n.note || "") : "";
+}
+function coachNoteHtml(sid) {
+  const n = coachNoteFor(me.id, sid);
+  return n ? '<div class="coach-note"><span class="cn-tag">Coach note:</span> ' + esc(n) + '</div>' : "";
+}
+
+// ---------------------------------------------------------------- celebration of new approvals
+const seenKey = () => "fitness_seen_approvals_" + me.id;
+function seenApprovals() {
+  try { const v = JSON.parse(localStorage.getItem(seenKey()) || "null"); return Array.isArray(v) ? v : null; } catch (e) { return null; }
+}
+function saveSeenApprovals(list) { try { localStorage.setItem(seenKey(), JSON.stringify(list)); } catch (e) { /* ignore */ } }
+function checkCelebrations() {
+  if (!me || coachMode) return;
+  const approved = myTicks().filter(isApproved);
+  const ids = approved.map((t) => t.session);
+  const seen = seenApprovals();
+  if (seen === null) {
+    // First time on this device. Only celebrate approvals from the last 3 days, so old ones don't all pop up.
+    const recent = approved.filter((t) => t.approved_at && Date.now() - new Date(t.approved_at).getTime() < 3 * 864e5);
+    saveSeenApprovals(ids.filter((s) => !recent.some((t) => t.session === s)));
+    if (recent.length) showCelebration(recent);
+    return;
+  }
+  const fresh = approved.filter((t) => !seen.includes(t.session));
+  if (fresh.length) showCelebration(fresh);
+  else if (seen.some((s) => !ids.includes(s))) saveSeenApprovals(seen.filter((s) => ids.includes(s)));
+}
+function showCelebration(list) {
+  const order = SESSIONS.map((s) => s.id);
+  list = list.slice().sort((a, b) => order.indexOf(a.session) - order.indexOf(b.session));
+  $("#celebrate-rosette").innerHTML = rosetteSvg();
+  const n = list.length;
+  $("#celebrate-title").textContent = n === 1 ? "Session approved!" : n + " sessions approved!";
+  $("#celebrate-text").innerHTML = "Well done, " + esc(firstName(me)) + "! " + (n === 1 ? "A coach has approved your session." : "A coach has approved " + n + " of your sessions.") + " Keep going for Fulham away!";
+  $("#celebrate-list").innerHTML = list.map((t) => {
+    const s = sessionById(t.session);
+    return "<li>" + rosetteSvg() + "<span>" + esc(s ? s.name : t.session) + " <small style=\"color:var(--grey-2);font-weight:400\">Week " + (s ? s.week : "") + "</small></span><small>" + esc(approvalLabel(t)) + "</small></li>";
+  }).join("");
+  const card = $(".celebrate-card");
+  card.querySelectorAll(".confetti").forEach((c) => c.remove());
+  const colours = ["#FF0000", "#F5C000", "#6fdc8c", "#ffffff"];
+  for (let i = 0; i < 22; i++) {
+    const c = document.createElement("span");
+    c.className = "confetti";
+    c.style.left = (4 + Math.random() * 92) + "%";
+    c.style.background = colours[i % colours.length];
+    c.style.animationDelay = (Math.random() * 0.6) + "s";
+    card.appendChild(c);
+  }
+  $("#celebrate").hidden = false;
+}
+function closeCelebration() {
+  $("#celebrate").hidden = true;
+  if (me) saveSeenApprovals(myTicks().filter(isApproved).map((t) => t.session));
+}
+
+// ---------------------------------------------------------------- coach
+const COACH_KEY = "fitness_coach_token_v1";
+let coachMode = false;
+let coachToken = null;
+let coachWho = null;
+let coachState = null;
+let coachFilter = "pending";
+let coachNoteEditing = null;   // "player|session"
+let coachNoteDraft = "";
+
+function loadCoachToken() {
+  try {
+    const v = JSON.parse(localStorage.getItem(COACH_KEY) || "null");
+    if (v && v.token && v.exp * 1000 > Date.now()) return v;
+    localStorage.removeItem(COACH_KEY);
+  } catch (e) { /* ignore */ }
+  return null;
+}
+function saveCoachToken(token, exp, coach) { try { localStorage.setItem(COACH_KEY, JSON.stringify({ token, exp, coach })); } catch (e) { /* ignore */ } }
+function clearCoachToken() { try { localStorage.removeItem(COACH_KEY); } catch (e) { /* ignore */ } }
+
+async function coachApi(route, body) {
+  const opts = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { method: "GET" };
+  opts.cache = "no-store";
+  opts.headers = Object.assign({}, opts.headers || {}, { Authorization: "Bearer " + (coachToken || "") });
+  const res = await fetch(API_BASE + route, opts);
+  let data = null;
+  try { data = await res.json(); } catch (e) { data = null; }
+  if (res.status === 401 && data && data.need_coach_pin) {
+    clearCoachToken(); coachToken = null;
+    showCoachPin("Please enter the coach PIN again.");
+    const err = new Error("Coach PIN needed"); err.name = "NeedPin"; throw err;
+  }
+  if (!res.ok || !data || data.ok === false) {
+    const err = new Error((data && data.error) || "Could not reach the server. Check your connection and try again.");
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+function showCoachPin(msg) {
+  coachMode = true;
+  document.body.classList.add("coach-mode");
+  $("#coach-view").hidden = true;
+  $("#coach-pin-screen").hidden = false;
+  $("#coach-pin-msg").textContent = msg || "";
+  $("#coach-pin-input").value = "";
+  window.scrollTo(0, 0);
+}
+function leaveCoach() {
+  coachMode = false;
+  coachNoteEditing = null;
+  document.body.classList.remove("coach-mode");
+  $("#coach-pin-screen").hidden = true;
+  $("#coach-view").hidden = true;
+  if (me) hidePicker(); else showPicker();
+  refresh().then(() => { renderAll(); checkCelebrations(); }).catch(() => {});
+}
+async function submitCoachPin(ev) {
+  ev.preventDefault();
+  const pin = $("#coach-pin-input").value.trim();
+  if (!pin) return;
+  const btn = $("#coach-pin-go");
+  btn.disabled = true;
+  $("#coach-pin-msg").textContent = "";
+  try {
+    const res = await fetch(API_BASE + "/coach/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin }), cache: "no-store" });
+    let data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!res.ok || !data || !data.ok) {
+      $("#coach-pin-msg").textContent = (data && data.error) || "Could not check the PIN (HTTP " + res.status + ").";
+      $("#coach-pin-input").value = "";
+      return;
+    }
+    coachToken = data.token; coachWho = data.coach;
+    saveCoachToken(data.token, data.expires_at, data.coach);
+    $("#coach-pin-input").value = "";
+    await openCoachView();
+  } catch (e) {
+    $("#coach-pin-msg").textContent = "Could not reach the server. Check the connection and try again.";
+  } finally {
+    btn.disabled = false;
+  }
+}
+async function openCoachView() {
+  coachMode = true;
+  document.body.classList.add("coach-mode");
+  $("#coach-pin-screen").hidden = true;
+  try {
+    coachState = await coachApi("/coach/state");
+  } catch (e) {
+    if (e.name !== "NeedPin") { showCoachPin(e.message); }
+    return;
+  }
+  coachWho = coachState.coach || coachWho;
+  $("#coach-view").hidden = false;
+  renderCoach();
+  window.scrollTo(0, 0);
+}
+
+const coachPlayer = (id) => (coachState.players || []).find((p) => p.id === id) || { id, name: id, number: "" };
+function coachName(p) { return p.name + (p.is_test ? " (test)" : ""); }
+function coachSessionName(sid) { const s = sessionById(sid); return s ? s.name : sid; }
+function fmtWhen(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return d.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
+}
+function coachNoteOf(pid, sid) {
+  const n = (coachState.coach_notes || []).find((x) => x.player === pid && x.session === sid);
+  return n ? String(n.note || "") : "";
+}
+function playerNoteOf(pid, sid) {
+  const n = (coachState.notes || []).find((x) => x.player === pid && x.session === sid);
+  return n ? String(n.note || "") : "";
+}
+
+function coachItemHtml(t) {
+  const s = sessionById(t.session) || { week: "", kind: "", name: t.session };
+  const approved = isApproved(t);
+  const pnote = playerNoteOf(t.player, t.session);
+  const cnote = coachNoteOf(t.player, t.session);
+  const key = t.player + "|" + t.session;
+  const editing = coachNoteEditing === key;
+  let noteBlock;
+  if (editing) {
+    noteBlock = '<div class="coach-cnote-edit">' +
+      '<textarea data-cnote-input maxlength="200" rows="2" placeholder="Coach note for the player (optional)">' + esc(coachNoteDraft) + '</textarea>' +
+      '<div class="coach-cnote-row"><span class="note-count" data-cnote-count>' + coachNoteDraft.length + '/200</span>' +
+      '<button class="note-btn" type="button" data-cnote-cancel>Cancel</button>' +
+      (cnote ? '<button class="note-btn note-clear" type="button" data-cnote-clear="' + esc(key) + '">Clear note</button>' : "") +
+      '<button class="note-btn note-save" type="button" data-cnote-save="' + esc(key) + '">Save note</button></div>' +
+      '<p class="note-msg" data-cnote-msg></p></div>';
+  } else if (cnote) {
+    noteBlock = '<div class="coach-cnote-show"><b>Coach note:</b> ' + esc(cnote) + ' <button class="note-link" type="button" data-cnote-edit="' + esc(key) + '">Edit</button></div>';
+  } else {
+    noteBlock = '<button class="note-link note-add" type="button" data-cnote-edit="' + esc(key) + '">&#9998; Add a coach note</button>';
+  }
+  return '<div class="coach-item ' + (approved ? "approved" : "") + '">' +
+    '<div class="coach-item-top"><div class="coach-item-main">' +
+      '<div class="coach-item-week">Week ' + s.week + ' &middot; ' + esc(s.kind) + '</div>' +
+      '<div class="coach-item-name">' + esc(s.name) + '</div>' +
+      '<div class="coach-item-meta">' + (approved
+        ? approvedHtml(t) + ' &middot; ' + esc(fmtWhen(t.approved_at))
+        : '<span class="status-submitted">Submitted</span> ' + esc(fmtWhen(t.submitted_at))) + '</div>' +
+    '</div>' +
+    (approved
+      ? '<button class="coach-undo" type="button" data-undo="' + esc(t.player) + '|' + esc(t.session) + '">Undo approval</button>'
+      : '<button class="coach-approve" type="button" data-approve="' + esc(t.player) + '|' + esc(t.session) + '">Approve</button>') +
+    '</div>' +
+    (pnote ? '<div class="coach-pnote"><b>Player note:</b> ' + esc(pnote) + '</div>' : "") +
+    '<div class="coach-cnote">' + noteBlock + '</div>' +
+  '</div>';
+}
+
+function renderCoach() {
+  if (!coachState) return;
+  $("#coach-who").textContent = coachWho === "richard" ? "Logged in as Rich" : "Logged in as Eve";
+  document.querySelectorAll("#coach-filter button").forEach((b) => b.classList.toggle("selected", b.dataset.filter === coachFilter));
+  const ticks = (coachState.ticks || []).slice();
+  const pending = ticks.filter((t) => !isApproved(t));
+  const approved = ticks.filter(isApproved);
+  $("#coach-stats").innerHTML = '<span class="coach-stat pend">' + pending.length + ' awaiting approval</span><span class="coach-stat appr">' + approved.length + ' approved</span>';
+  const show = coachFilter === "pending" ? pending : coachFilter === "approved" ? approved : ticks;
+  const when = (t) => new Date((coachFilter === "approved" ? t.approved_at : t.submitted_at) || t.submitted_at || 0).getTime();
+  // group by player; groups ordered by their oldest item; items oldest first
+  const groups = new Map();
+  for (const t of show) { if (!groups.has(t.player)) groups.set(t.player, []); groups.get(t.player).push(t); }
+  const list = [...groups.entries()].map(([pid, items]) => {
+    items.sort((a, b) => when(a) - when(b));
+    return { pid, items, oldest: when(items[0]) };
+  }).sort((a, b) => a.oldest - b.oldest);
+  $("#coach-list").innerHTML = list.length ? list.map((g) => {
+    const p = coachPlayer(g.pid);
+    const pend = ticks.filter((t) => t.player === g.pid && !isApproved(t)).length;
+    const photo = PLAYERS.some((x) => x.id === p.id) ? photoHtml(p) : "";
+    return '<div class="coach-group"><div class="coach-group-head"><div class="row-photo">' + photo + '</div>' +
+      '<div class="coach-group-name">' + esc(coachName(p)) + '<div class="coach-group-sub">' + pend + ' awaiting approval</div></div>' +
+      (pend > 1 || (pend === 1 && coachFilter !== "pending") ? '<button class="coach-all" type="button" data-approve-all="' + esc(g.pid) + '">Approve all (' + pend + ')</button>' : (pend === 1 ? '<button class="coach-all" type="button" data-approve-all="' + esc(g.pid) + '">Approve all (1)</button>' : "")) +
+      '</div>' + g.items.map(coachItemHtml).join("") + '</div>';
+  }).join("") : '<p class="coach-empty">' + (coachFilter === "pending" ? "Nothing is waiting for approval. " : coachFilter === "approved" ? "No approved sessions yet." : "No sessions have been submitted yet.") + '</p>';
+}
+
+async function coachRefresh() {
+  try { coachState = await coachApi("/coach/state"); renderCoach(); } catch (e) { if (e.name !== "NeedPin") toast(e.message); }
+}
+async function coachApprove(pid, sid, approve) {
+  try {
+    await coachApi("/coach/approve", { player: pid, session: sid, approve });
+    await coachRefresh();
+    toast(approve ? "Approved." : "Approval undone.");
+  } catch (e) { if (e.name !== "NeedPin") toast(e.message); }
+}
+async function coachApproveAll(pid) {
+  const p = coachPlayer(pid);
+  const n = (coachState.ticks || []).filter((t) => t.player === pid && !isApproved(t)).length;
+  if (!confirm("Approve all " + n + " waiting session" + (n === 1 ? "" : "s") + " for " + coachName(p) + "?")) return;
+  try {
+    const r = await coachApi("/coach/approve-all", { player: pid });
+    await coachRefresh();
+    toast("Approved " + (r.changed ?? n) + " for " + coachName(p) + ".");
+  } catch (e) { if (e.name !== "NeedPin") toast(e.message); }
+}
+async function coachSaveNote(key, value) {
+  const [pid, sid] = key.split("|");
+  const note = cleanNote(value);
+  try {
+    await coachApi("/coach/note", { player: pid, session: sid, note });
+    coachNoteEditing = null;
+    await coachRefresh();
+    toast(note ? "Coach note saved." : "Coach note cleared.");
+  } catch (e) {
+    const m = document.querySelector("[data-cnote-msg]");
+    if (m) m.textContent = e.message; else toast(e.message);
+  }
+}
+
+function setupCoach() {
+  const openCoach = () => {
+    const saved = loadCoachToken();
+    if (saved) { coachToken = saved.token; coachWho = saved.coach; openCoachView(); }
+    else showCoachPin("");
+  };
+  document.querySelectorAll("[data-coach-link]").forEach((b) => b.addEventListener("click", openCoach));
+  $("#coach-link").addEventListener("click", openCoach);
+  $("#coach-pin-form").addEventListener("submit", submitCoachPin);
+  $("#coach-pin-back").addEventListener("click", leaveCoach);
+  $("#coach-exit").addEventListener("click", leaveCoach);
+  $("#coach-logout").addEventListener("click", () => { clearCoachToken(); coachToken = null; coachState = null; showCoachPin(""); });
+  $("#coach-filter").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-filter]");
+    if (!b) return;
+    coachFilter = b.dataset.filter;
+    coachNoteEditing = null;
+    renderCoach();
+  });
+  $("#coach-list").addEventListener("click", (e) => {
+    const a = e.target.closest("[data-approve]");
+    if (a) { const [pid, sid] = a.dataset.approve.split("|"); coachApprove(pid, sid, true); return; }
+    const u = e.target.closest("[data-undo]");
+    if (u) { const [pid, sid] = u.dataset.undo.split("|"); if (confirm("Undo this approval? The session goes back to Submitted.")) coachApprove(pid, sid, false); return; }
+    const all = e.target.closest("[data-approve-all]");
+    if (all) { coachApproveAll(all.dataset.approveAll); return; }
+    const ed = e.target.closest("[data-cnote-edit]");
+    if (ed) {
+      coachNoteEditing = ed.dataset.cnoteEdit;
+      const [pid, sid] = coachNoteEditing.split("|");
+      coachNoteDraft = coachNoteOf(pid, sid);
+      renderCoach();
+      const ta = document.querySelector("[data-cnote-input]");
+      if (ta) { ta.focus(); }
+      return;
+    }
+    if (e.target.closest("[data-cnote-cancel]")) { coachNoteEditing = null; renderCoach(); return; }
+    const cl = e.target.closest("[data-cnote-clear]");
+    if (cl) { coachSaveNote(cl.dataset.cnoteClear, ""); return; }
+    const sv = e.target.closest("[data-cnote-save]");
+    if (sv) { coachSaveNote(sv.dataset.cnoteSave, document.querySelector("[data-cnote-input]").value); }
+  });
+  $("#coach-list").addEventListener("input", (e) => {
+    if (e.target.matches("[data-cnote-input]")) {
+      coachNoteDraft = e.target.value;
+      const c = document.querySelector("[data-cnote-count]");
+      if (c) c.textContent = coachNoteDraft.length + "/200";
+    }
+  });
+  $("#celebrate-ok").addEventListener("click", closeCelebration);
+  $("#celebrate").addEventListener("click", (e) => { if (e.target.id === "celebrate") closeCelebration(); });
+}

@@ -92,7 +92,7 @@
     <!-- LEAGUE TABLE -->
     <section id="panel-table" class="panel" hidden>
       <h2 class="section-title">League table</h2>
-      <p class="hint">Ranked by % of the 11 sessions done, then by extra work logged. Every session counts towards Fulham away!</p>
+      <p class="hint">Ranked by % of the 11 sessions approved by a coach, then by extra work logged. The gold striped part of each bar shows sessions submitted and waiting for approval. Every session counts towards Fulham away!</p>
       <div id="podium" class="podium"></div>
       <div id="table" class="league"></div>
     </section>
@@ -106,6 +106,7 @@
       <p class="pick-challenge">Christmas Fitness Challenge</p>
       <p class="pick-sub">Tap your name to start</p>
       <div class="pick-grid" id="pick-grid"></div>
+      <div class="site-foot"><button class="coach-link" type="button" data-coach-link>Coach</button></div>
       <p class="pick-msg" id="pick-msg" role="status"></p>
     </div>
   </div>
@@ -143,6 +144,55 @@
       <div class="dialog-buttons">
         <button class="btn btn-ghost" id="notes-back" type="button">Close</button>
       </div>
+    </div>
+  </div>
+
+  <footer class="site-foot"><button class="coach-link" id="coach-link" type="button">Coach</button></footer>
+
+  <!-- COACH: PIN screen and approval view -->
+  <div class="coach-screen" id="coach-pin-screen" hidden>
+    <form class="coach-pin" id="coach-pin-form" autocomplete="off">
+      <img class="crest" src="crest.png" alt="">
+      <h2>Coach</h2>
+      <label for="coach-pin-input">Enter your coach PIN</label>
+      <input id="coach-pin-input" type="password" inputmode="numeric" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="32" required>
+      <button class="btn btn-primary" id="coach-pin-go" type="submit">Log in</button>
+      <p class="coach-msg" id="coach-pin-msg" role="alert" aria-live="polite"></p>
+      <button class="link-btn" id="coach-pin-back" type="button">Back to the players' page</button>
+    </form>
+  </div>
+
+  <div class="coach-screen" id="coach-view" hidden>
+    <div class="coach-box">
+      <div class="coach-head">
+        <img class="crest" src="crest.png" alt="">
+        <div>
+          <div class="coach-who" id="coach-who"></div>
+          <h2>Approvals</h2>
+        </div>
+        <div class="spacer"></div>
+        <button class="btn btn-ghost" id="coach-logout" type="button">Log out</button>
+      </div>
+      <div class="coach-stats" id="coach-stats"></div>
+      <div class="coach-filter" id="coach-filter">
+        <button type="button" data-filter="pending" class="selected">Pending</button>
+        <button type="button" data-filter="approved">Approved</button>
+        <button type="button" data-filter="all">All</button>
+      </div>
+      <div id="coach-list"></div>
+      <p class="coach-empty" id="coach-msg" hidden></p>
+      <div class="site-foot"><button class="coach-link" id="coach-exit" type="button">Back to the players' page</button></div>
+    </div>
+  </div>
+
+  <!-- CELEBRATION: shown to a player when a coach has approved sessions since she last looked -->
+  <div class="celebrate" id="celebrate" hidden>
+    <div class="celebrate-card" role="dialog" aria-modal="true" aria-labelledby="celebrate-title">
+      <div class="celebrate-rosette" id="celebrate-rosette"></div>
+      <h2 id="celebrate-title">Approved!</h2>
+      <p id="celebrate-text"></p>
+      <ul id="celebrate-list"></ul>
+      <button class="btn btn-primary" id="celebrate-ok" type="button">Great!</button>
     </div>
   </div>
 
