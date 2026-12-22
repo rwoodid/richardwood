@@ -69,7 +69,7 @@
     <!-- EXTRA WORK -->
     <section id="panel-extra" class="panel" hidden>
       <h2 class="section-title">Log extra work</h2>
-      <p class="hint">Done something extra or different, like a run, a match, the bike or a class? Log it here. Extras count as a bonus in the league table, but your plan % stays out of 11 sessions.</p>
+      <p class="hint" id="extra-hint">Done something extra or different, like a run, a match, the bike or a class? Log it here. Extras count as a bonus in the league table, but your plan % stays out of 11 sessions.</p>
       <form class="extra-form" id="extra-form" autocomplete="off">
         <label>
           <span class="control-label">What did you do?</span>
@@ -104,7 +104,7 @@
     <!-- LEAGUE TABLE -->
     <section id="panel-table" class="panel" hidden>
       <h2 class="section-title">League table</h2>
-      <p class="hint">Ranked by % of the 11 sessions approved by a coach, then by extra work logged. The gold striped part of each bar shows sessions submitted and waiting for approval. Every session counts towards Fulham away!</p>
+      <p class="hint">Ranked by % of sessions approved by a coach, then by extra work logged. Outfield players have 11 sessions; goalkeepers (GK) have 8. The gold striped part of each bar shows sessions submitted and waiting for approval. Every session counts towards Fulham away!</p>
       <div id="podium" class="podium"></div>
       <div id="table" class="league"></div>
     </section>
@@ -118,6 +118,8 @@
       <p class="pick-challenge">Christmas Fitness Challenge</p>
       <p class="pick-sub">Tap your name to start</p>
       <div class="pick-grid" id="pick-grid"></div>
+      <h3 class="pick-group">Goalkeepers</h3>
+      <div class="pick-grid pick-grid-gk" id="pick-grid-gk"></div>
       <div class="site-foot"><button class="coach-link" type="button" data-coach-link>Coach</button></div>
       <p class="pick-msg" id="pick-msg" role="status"></p>
     </div>

@@ -500,3 +500,10 @@ button.home-badge:active { transform: scale(.97); opacity: .8; }
   padding: 10px 12px; width: 100%; min-width: 0; min-height: 44px; color-scheme: dark;
 }
 .extra-form input[type=date]:focus, .extra-form input[type=time]:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+
+/* ---------- Goalkeepers ---------- */
+.pick-group { font-family: var(--heading); font-weight: 400; font-size: 22px; text-transform: uppercase; color: var(--gold); text-align: center; margin: 22px 0 10px; letter-spacing: .06em; }
+.pick-grid-gk { grid-template-columns: repeat(3, minmax(0, 150px)); justify-content: center; }
+.gk-badge { position: absolute; top: 6px; right: 6px; z-index: 1; background: #191919; color: var(--gold); border: 1px solid var(--gold); border-radius: 4px; font: 700 10px var(--body); letter-spacing: .08em; padding: 1px 5px; }
+.gk-tag { display: inline-block; margin-left: 6px; vertical-align: middle; background: #191919; color: var(--gold); border: 1px solid var(--gold); border-radius: 4px; font: 700 10px var(--body); letter-spacing: .08em; padding: 0 4px; line-height: 1.5; }
+.pod-name .gk-tag { margin-left: 4px; }

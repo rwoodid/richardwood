@@ -4,7 +4,9 @@
 
 const API_BASE = "https://huuhvadkavsxkqtdvups.supabase.co/functions/v1/fitness";
 const ME_KEY = "fitness_me_v1";
-const TOTAL = 11;
+const TOTAL = 11;          // outfield sessions
+const KEEPER_TOTAL = 8;    // goalkeepers: conditioning (on the bike) + gym, no speed sessions
+const SPEED_SESSIONS = ["w1-accdec", "w2-accdec", "w2-maxspeed"];
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -28,7 +30,18 @@ const PLAYERS = [
   { id: "helena-diaz-butcher", name: "Helena Diaz-Butcher", number: 11, cap: 905, mas: 125 },
   { id: "elise-clayton", name: "Elise Clayton", number: 22, cap: 909, mas: 126 },
 ];
-const playerById = (id) => PLAYERS.find((p) => p.id === id);
+// Goalkeepers: shown in their own group in the picker, marked GK in the league table, 8 sessions.
+const KEEPERS = [
+  { id: "hannah-cox", name: "Hannah Cox", number: 1, gk: true },
+  { id: "mia-smith", name: "Mia Smith", number: 31, gk: true },
+  { id: "chloe-sansom", name: "Chloe Sansom", number: 39, gk: true },
+];
+const ALL_PLAYERS = PLAYERS.concat(KEEPERS);
+const isKeeper = (p) => !!(p && p.gk);
+const totalFor = (p) => (isKeeper(p) ? KEEPER_TOTAL : TOTAL);
+const sessionsFor = (p) => (isKeeper(p) ? SESSIONS.filter((s) => !SPEED_SESSIONS.includes(s.id)) : SESSIONS);
+const gkTag = (p) => (isKeeper(p) ? '<span class="gk-tag">GK</span>' : "");
+const playerById = (id) => ALL_PLAYERS.find((p) => p.id === id);
 
 // ---------------------------------------------------------------- the plan
 const SESSIONS = [
@@ -92,6 +105,13 @@ const FB2_ROB = [
   ["b) SL Calf Raises", "X12 ES", "3 RIR (DB or Machine)", "2s down, 1s up and hold for 1s at top", "BW"],
 ];
 
+// Goalkeepers: bike warm-up note instead of the on-feet sprint warm-up
+const BIKE_WARMUP = `
+  <div class="warm">
+    <h3>Warm-up first</h3>
+    <p class="muted">5&ndash;10 minutes of easy cycling, gradually building up, then 2&ndash;3 short efforts at the work intensity.</p>
+  </div>`;
+
 function detailHtml(s, me) {
   const base = s.id.slice(3);
   if (base === "accdec") return WARMUP + `
@@ -106,6 +126,14 @@ function detailHtml(s, me) {
     <p><b>1. High Speed Runs</b></p><ul><li>Complete 4x full pitch lengths</li><li>Each rep in 20s</li><li>Take 40s rest between</li><li>Focus on good running mechanics</li></ul>
     <p><b>2. Max Velocity</b></p><ul><li>Build up speed over first 15m to edge of box</li><li>Hold speed over 30m to other side of 6-yard</li><li>1x @ 80%</li><li>1x @ 90%</li><li>2x @ 100%</li></ul>
     <img class="pitch-img" src="pitch-maxspeed.png" alt="Pitch diagram for the Max Speed session">`;
+  if (base === "capacity" && isKeeper(me)) return BIKE_WARMUP + `
+    <h3>Capacity &ndash; on the bike</h3>
+    <p>Complete 4 rounds of the following:</p>
+    <ul><li>4 mins @ 8/10</li><li>3 mins @ 2/10</li></ul>`;
+  if (base === "mas" && isKeeper(me)) return BIKE_WARMUP + `
+    <h3>MAS &ndash; on the bike</h3>
+    <p>Complete 2 sets of 8 reps:</p>
+    <ul><li>30s on @ 9/10</li><li>30s rest</li></ul>`;
   if (base === "capacity") return WARMUP + `
     <h3>Capacity</h3>
     <div class="target-box"><div class="t-label">Your target each rep</div><div class="t-val">${me.cap} m</div><div class="t-sub">The distances are a minimum for each rep</div></div>
@@ -119,13 +147,13 @@ function detailHtml(s, me) {
     <p class="muted"><b>If completing off-feet:</b> 2 x 8 of 30s on @ 9/10, 30s rest</p>`;
   if (base === "fb1") return `
     <p class="muted">RIR = Reps in reserve at end of set. ES = each side.</p>
-    <div class="warn-note">Always complete the speed session before a gym session.</div>
+    ${isKeeper(me) ? "" : '<div class="warn-note">Always complete the speed session before a gym session.</div>'}
     ${gymCards(FB1)}
     <h3>Robustness &ndash; 3 rounds</h3>
     ${gymCards(FB1_ROB)}`;
   if (base === "fb2") return `
     <p class="muted">RIR = Reps in reserve at end of set. ES = each side.</p>
-    <div class="warn-note">Always complete the speed session before a gym session.</div>
+    ${isKeeper(me) ? "" : '<div class="warn-note">Always complete the speed session before a gym session.</div>'}
     ${gymCards(FB2)}
     <h3>Robustness &ndash; 3 rounds</h3>
     ${gymCards(FB2_ROB)}`;
@@ -182,13 +210,18 @@ const firstName = (p) => p.name.split(" ")[0];
 // ---------------------------------------------------------------- who are you
 function photoHtml(p) { return `<img src="photos/${p.id}.webp" alt="" loading="lazy">`; }
 
-function renderPicker() {
-  $("#pick-grid").innerHTML = PLAYERS.map((p) => `
-    <button class="pcard" type="button" data-id="${p.id}">
-      <span class="badge-number">${p.number}</span>
+function playerCard(p) {
+  return `
+    <button class="pcard${isKeeper(p) ? " gk" : ""}" type="button" data-id="${p.id}">
+      <span class="badge-number">${p.number}</span>${isKeeper(p) ? '<span class="gk-badge">GK</span>' : ""}
       <div class="photo">${photoHtml(p)}</div>
       <div class="names"><span class="first">${esc(p.name.split(" ")[0])}</span><span class="last">${esc(p.name.split(" ").slice(1).join(" "))}</span></div>
-    </button>`).join("");
+    </button>`;
+}
+function renderPicker() {
+  $("#pick-grid").innerHTML = PLAYERS.map(playerCard).join("");
+  const kg = $("#pick-grid-gk");
+  if (kg) kg.innerHTML = KEEPERS.map(playerCard).join("");
 }
 // "Not you? Switch player", and the club badge in the header: forget the remembered player and show the grid.
 function switchPlayer() {
@@ -216,7 +249,7 @@ function hidePicker() {
 // ---------------------------------------------------------------- my plan
 function myTicks() { return state.ticks.filter((t) => t.player === me.id); }
 function tickFor(sid) { return state.ticks.find((t) => t.player === me.id && t.session === sid); }
-function pctOf(done) { return Math.round((done / TOTAL) * 100); }
+function pctOf(done, total = TOTAL) { return Math.round((done / total) * 100); }
 
 function currentWeek() {
   if (!state.today) return 1;
@@ -224,42 +257,53 @@ function currentWeek() {
 }
 
 function cheerText(done) {
-  const left = TOTAL - done;
+  const total = totalFor(me);
+  const left = total - done;
   const name = esc(firstName(me));
   if (done === 0) return `Let's go, ${name}! Tick off each session as you do it and get in the <b>best possible shape for Fulham away</b>.`;
-  if (done === TOTAL) return `<b>100%! Incredible, ${name}.</b> All 11 sessions done. You'll be flying for Fulham away!`;
-  if (done >= 9) return `So close, ${name}! Just <b>${left} to go</b> for 100%. Fulham away is coming.`;
-  if (done >= 6) return `Over halfway, ${name}! <b>${done} of 11</b> done. Keep building for Fulham away.`;
-  return `Great start, ${name}! <b>${done} of 11</b> done. Every session gets you closer to your best for Fulham away.`;
+  if (done === total) return `<b>100%! Incredible, ${name}.</b> All ${total} sessions done. You'll be flying for Fulham away!`;
+  if (done >= total - 2) return `So close, ${name}! Just <b>${left} to go</b> for 100%. Fulham away is coming.`;
+  if (done >= Math.ceil(total / 2)) return `Over halfway, ${name}! <b>${done} of ${total}</b> done. Keep building for Fulham away.`;
+  return `Great start, ${name}! <b>${done} of ${total}</b> done. Every session gets you closer to your best for Fulham away.`;
 }
 
 function renderPlan() {
-  const mine = myTicks();
+  const total = totalFor(me);
+  const ids = sessionsFor(me).map((s) => s.id);
+  const mine = myTicks().filter((t) => ids.includes(t.session));
   const done = mine.length;
   const approved = mine.filter(isApproved).length;
   const submitted = done - approved;
-  const pct = pctOf(approved);
+  const pct = pctOf(approved, total);
   const ring = $("#ring");
   ring.style.setProperty("--p", String(pct));
-  ring.classList.toggle("full", approved === TOTAL);
+  ring.classList.toggle("full", approved === total);
   $("#ring-pct").textContent = pct + "%";
-  $("#ring-count").textContent = `${approved} of ${TOTAL} approved`;
+  $("#ring-count").textContent = `${approved} of ${total} approved`;
   let sub = $("#ring-sub");
   if (!sub) { sub = document.createElement("small"); sub.id = "ring-sub"; sub.className = "ring-sub"; $("#ring-count").after(sub); }
   sub.textContent = submitted ? `+${submitted} submitted` : "";
   sub.hidden = !submitted;
-  $("#who-name").textContent = me.name;
+  $("#who-name").innerHTML = esc(me.name) + gkTag(me);
   $("#who-photo").innerHTML = photoHtml(me);
   $("#cheer").innerHTML = cheerText(approved) + (submitted ? ` <span class="status-submitted">${submitted} submitted</span>, waiting for a coach to approve.` : "");
 
   if (week === null) week = currentWeek();
   document.querySelectorAll(".week-btn").forEach((b) => b.classList.toggle("selected", Number(b.dataset.week) === week));
 
-  $("#sessions").innerHTML = SESSIONS.filter((s) => s.week === week).map((s) => {
+  const rule = $(".rule");
+  if (rule) rule.innerHTML = isKeeper(me)
+    ? "Do every session this week, on whichever day suits you. Keepers do the conditioning on the bike, plus the gym sessions. Tap a session to see what to do."
+    : "Do every session this week, on whichever day suits you. <b>Always do the speed session before a gym session.</b> Tap a session to see what to do.";
+  const hint = $("#extra-hint");
+  if (hint) hint.textContent = `Done something extra or different, like a run, a match, the bike or a class? Log it here. Extras count as a bonus in the league table, but your plan % stays out of ${total} sessions.`;
+  document.body.classList.toggle("keeper", isKeeper(me));
+  $("#sessions").innerHTML = sessionsFor(me).filter((s) => s.week === week).map((s) => {
     const t = tickFor(s.id);
     let sub = esc(s.sug);
-    if (s.name === "Capacity") sub = `Your target: <span class="target">${me.cap} m</span> per 4 min rep &middot; ` + sub;
-    if (s.name === "MAS") sub = `Your target: <span class="target">${me.mas} m</span> per 30s &middot; ` + sub;
+    if (!isKeeper(me) && s.name === "Capacity") sub = `Your target: <span class="target">${me.cap} m</span> per 4 min rep &middot; ` + sub;
+    if (!isKeeper(me) && s.name === "MAS") sub = `Your target: <span class="target">${me.mas} m</span> per 30s &middot; ` + sub;
+    if (isKeeper(me) && s.type === "cond") sub = "On the bike &middot; " + sub;
     const approved = isApproved(t);
     if (t) sub = approved ? approvedHtml(t) + ` <span class="sess-done-on">&middot; Done ${esc(fmtDate(t.done_on))}</span>`
       : `<span class="status-submitted">&#10003; Submitted</span> <span class="sess-done-on">&middot; ${esc(fmtDate(t.done_on))} &middot; awaiting approval</span>`;
@@ -296,8 +340,10 @@ async function toggleTick(sid) {
   try {
     await api("/tick", { player: me.id, session: sid, done: !was });
     await refresh();
-    const done = myTicks().length;
-    if (!was) toast(done === TOTAL ? "All 11 sessions submitted. Brilliant! A coach will approve them." : `Submitted! ${done} of 11 sent (${pctOf(done)}%), waiting for approval`);
+    const ids = sessionsFor(me).map((s) => s.id);
+    const done = myTicks().filter((t) => ids.includes(t.session)).length;
+    const total = totalFor(me);
+    if (!was) toast(done === total ? `All ${total} sessions submitted. Brilliant! A coach will approve them.` : `Submitted! ${done} of ${total} sent (${pctOf(done, total)}%), waiting for approval`);
   } catch (e) {
     toast(e.message);
     try { await refresh(); } catch (_e) { /* keep optimistic view */ }
@@ -524,11 +570,13 @@ async function deleteExtra(id) {
 
 // ---------------------------------------------------------------- league table
 function standings() {
-  const rows = PLAYERS.map((p) => {
-    const ticks = state.ticks.filter((t) => t.player === p.id);
+  const rows = ALL_PLAYERS.map((p) => {
+    const ids = sessionsFor(p).map((s) => s.id);
+    const total = totalFor(p);
+    const ticks = state.ticks.filter((t) => t.player === p.id && ids.includes(t.session));
     const done = ticks.filter(isApproved).length;
     const ex = state.extras.filter((e) => e.player === p.id);
-    return { p, done, pending: ticks.length - done, pct: pctOf(done), extras: ex.length, mins: ex.reduce((a, e) => a + e.minutes, 0) };
+    return { p, total, done, pending: ticks.length - done, pct: pctOf(done, total), extras: ex.length, mins: ex.reduce((a, e) => a + e.minutes, 0) };
   });
   rows.sort((a, b) => b.pct - a.pct || b.extras - a.extras || a.p.name.localeCompare(b.p.name));
   let rank = 0;
@@ -548,16 +596,16 @@ function renderTable() {
     const r = top.find((x) => x.rank === rk);
     if (!r) return "";
     return `<div class="pod p${rk}"><div class="pod-rank">${medal[rk]}</div><div class="pod-photo">${photoHtml(r.p)}</div>
-      <div class="pod-name">${esc(r.p.name)}</div><div class="pod-pct">${r.pct}%</div>${r.pending ? `<div class="pod-pend">+${r.pending} pending</div>` : ""}</div>`;
+      <div class="pod-name">${esc(r.p.name)}${gkTag(r.p)}</div><div class="pod-pct">${r.pct}%</div>${r.pending ? `<div class="pod-pend">+${r.pending} pending</div>` : ""}</div>`;
   }).join("") : "";
   $("#table").innerHTML = rows.map((r) => `
-    <div class="row ${me && r.p.id === me.id ? "me" : ""} ${r.done === TOTAL ? "full" : ""}">
+    <div class="row ${me && r.p.id === me.id ? "me" : ""} ${r.done === r.total ? "full" : ""}">
       <div class="row-rank">${r.rank}</div>
       <div class="row-photo">${photoHtml(r.p)}</div>
       <div class="row-main">
-        <div class="row-name">${esc(r.p.name)}${me && r.p.id === me.id ? '<span class="you">YOU</span>' : ""}</div>
-        <div class="bar"><i style="width:${r.pct}%"></i><span class="bar-pending" style="width:${pctOf(Math.min(r.pending, TOTAL - r.done))}%"></span></div>
-        <div class="row-sub">${r.done} of 11 approved${r.pending ? ` <span class="pend-pill">${r.pending} pending</span>` : ""}${r.extras ? ` \u00b7 +${r.extras} extra${r.extras === 1 ? "" : "s"} (${r.mins} min)` : ""}</div>
+        <div class="row-name">${esc(r.p.name)}${gkTag(r.p)}${me && r.p.id === me.id ? '<span class="you">YOU</span>' : ""}</div>
+        <div class="bar"><i style="width:${r.pct}%"></i><span class="bar-pending" style="width:${pctOf(Math.min(r.pending, r.total - r.done), r.total)}%"></span></div>
+        <div class="row-sub">${r.done} of ${r.total} approved${r.pending ? ` <span class="pend-pill">${r.pending} pending</span>` : ""}${r.extras ? ` \u00b7 +${r.extras} extra${r.extras === 1 ? "" : "s"} (${r.mins} min)` : ""}</div>
       </div>
       ${notesMarker(r.p)}
       <div class="row-pct">${r.pct}%<small>approved</small></div>
@@ -568,7 +616,9 @@ function renderTable() {
 // A small pencil + count for players who wrote modification notes. Notes never change % or order.
 function notesOf(pid) {
   const order = SESSIONS.map((x) => x.id);
-  return state.notes.filter((n) => n.player === pid && sessionById(n.session) && String(n.note || "").trim())
+  const p0 = playerById(pid);
+  const ids = sessionsFor(p0).map((s) => s.id);
+  return state.notes.filter((n) => n.player === pid && sessionById(n.session) && ids.includes(n.session) && String(n.note || "").trim())
     .sort((a, b) => order.indexOf(a.session) - order.indexOf(b.session));
 }
 function notesMarker(p) {
@@ -624,7 +674,7 @@ function renderAll() {
 // ---------------------------------------------------------------- start
 async function start() {
   renderPicker();
-  $("#pick-grid").addEventListener("click", (e) => {
+  const pickPlayer = (e) => {
     const b = e.target.closest(".pcard");
     if (!b) return;
     me = playerById(b.dataset.id);
@@ -634,7 +684,9 @@ async function start() {
     showTab("plan");
     renderAll();
     checkCelebrations();
-  });
+  };
+  $("#pick-grid").addEventListener("click", pickPlayer);
+  $("#pick-grid-gk").addEventListener("click", pickPlayer);
   $("#switch-player").addEventListener("click", switchPlayer);
   $("#home-badge").addEventListener("click", switchPlayer);
   document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
@@ -967,7 +1019,7 @@ function renderCoach() {
   $("#coach-list").innerHTML = list.length ? list.map((g) => {
     const p = coachPlayer(g.pid);
     const pend = ticks.filter((t) => t.player === g.pid && !isApproved(t)).length;
-    const photo = PLAYERS.some((x) => x.id === p.id) ? photoHtml(p) : "";
+    const photo = ALL_PLAYERS.some((x) => x.id === p.id) ? photoHtml(p) : "";
     return '<div class="coach-group"><div class="coach-group-head"><div class="row-photo">' + photo + '</div>' +
       '<div class="coach-group-name">' + esc(coachName(p)) + '<div class="coach-group-sub">' + pend + ' awaiting approval</div></div>' +
       (pend > 1 || (pend === 1 && coachFilter !== "pending") ? '<button class="coach-all" type="button" data-approve-all="' + esc(g.pid) + '">Approve all (' + pend + ')</button>' : (pend === 1 ? '<button class="coach-all" type="button" data-approve-all="' + esc(g.pid) + '">Approve all (1)</button>' : "")) +
