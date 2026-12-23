@@ -532,9 +532,12 @@ body.gate-locked nav.tabs, body.gate-locked main { opacity: .32; pointer-events:
 
 /* coach: check-ins panel */
 .checkins { background: var(--card); border-radius: 12px; padding: 12px 12px 6px; margin-bottom: 14px; border-left: 4px solid var(--gold); }
-.checkins-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.checkins-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
 .checkins-head h2 { margin: 0; font-family: var(--heading); font-weight: 400; font-size: 22px; text-transform: uppercase; color: var(--gold); }
-.checkins-count { font-family: var(--heading); font-size: 20px; color: var(--grey-1); }
+.checkins-count { font-family: var(--heading); font-size: 20px; color: var(--grey-1); margin-right: auto; }
+.checkins-reset { font: 700 12.5px var(--body); background: transparent; color: #ffb3b3; border: 1.5px solid #8a3030; border-radius: 8px; padding: 7px 10px; cursor: pointer; white-space: nowrap; }
+.checkins-reset:hover { background: #8a3030; color: #fff; }
+.checkins-reset:disabled { opacity: .55; cursor: wait; }
 .checkins-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12.5px; color: var(--grey-2); margin-bottom: 8px; }
 .checkins-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
 .ci-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--grey-4); }
