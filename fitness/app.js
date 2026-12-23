@@ -1197,14 +1197,14 @@ async function coachApproveAll(pid) {
 }
 async function coachResetCheckins() {
   if (coachWho !== "richard") return;
-  if (!confirm("Reset every player to not checked in? Session ticks, notes and extra work stay as they are.")) return;
+  if (!confirm("Reset every player so they have not opened the app and have not checked in? Session ticks, notes and extra work stay as they are.")) return;
   const btn = $("#checkins-reset");
   if (btn) btn.disabled = true;
   try {
     const r = await coachApi("/coach/reset-checkins", {});
     await coachRefresh();
     const n = Number(r.changed) || 0;
-    toast(n ? "Reset " + n + " check-in" + (n === 1 ? "" : "s") + "." : "Nobody was checked in.");
+    toast(n ? "Reset " + n + " player" + (n === 1 ? "" : "s") + " to not opened and not checked in." : "Everyone is already not opened and not checked in.");
   } catch (e) {
     if (e.name !== "NeedPin") toast(e.message);
     if (btn) btn.disabled = false;
