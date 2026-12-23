@@ -1128,7 +1128,10 @@ function renderCoachCheckins() {
   const inCount = real.filter((p) => of(p.id).checked_in_at).length;
   const rank = (p) => { const c = of(p.id); return c.checked_in_at ? 0 : (c.last_seen_at ? 1 : 2); };
   const rows = players.slice().sort((a, b) => (a.is_test - b.is_test) || (rank(a) - rank(b)) || String(a.name).localeCompare(String(b.name)));
-  box.innerHTML = '<div class="checkins-head"><h2 id="checkins-title">Check-ins</h2><span class="checkins-count">' + inCount + '/' + real.length + ' in</span></div>' +
+  const resetBtn = coachWho === "richard"
+    ? '<button class="checkins-reset" type="button" id="checkins-reset">Reset check-ins</button>'
+    : "";
+  box.innerHTML = '<div class="checkins-head"><h2 id="checkins-title">Check-ins</h2><span class="checkins-count">' + inCount + '/' + real.length + ' in</span>' + resetBtn + '</div>' +
     '<div class="checkins-legend"><span><i class="dot-in"></i>Checked in</span><span><i class="dot-opened"></i>Opened, not checked in</span><span><i class="dot-never"></i>Not opened yet</span></div>' +
     rows.map((p) => {
       const c = of(p.id);
@@ -1192,6 +1195,22 @@ async function coachApproveAll(pid) {
     toast("Approved " + (r.changed ?? n) + " for " + coachName(p) + ".");
   } catch (e) { if (e.name !== "NeedPin") toast(e.message); }
 }
+async function coachResetCheckins() {
+  if (coachWho !== "richard") return;
+  if (!confirm("Reset every player to not checked in? Session ticks, notes and extra work stay as they are.")) return;
+  const btn = $("#checkins-reset");
+  if (btn) btn.disabled = true;
+  try {
+    const r = await coachApi("/coach/reset-checkins", {});
+    await coachRefresh();
+    const n = Number(r.changed) || 0;
+    toast(n ? "Reset " + n + " check-in" + (n === 1 ? "" : "s") + "." : "Nobody was checked in.");
+  } catch (e) {
+    if (e.name !== "NeedPin") toast(e.message);
+    if (btn) btn.disabled = false;
+  }
+}
+
 async function coachSaveNote(key, value) {
   const [pid, sid] = key.split("|");
   const note = cleanNote(value);
@@ -1219,6 +1238,9 @@ function setupCoach() {
   $("#coach-exit").addEventListener("click", leaveCoach);
   document.querySelectorAll("[data-coach-home]").forEach((b) => b.addEventListener("click", coachHome));
   $("#coach-logout").addEventListener("click", () => { clearCoachToken(); coachToken = null; coachState = null; showCoachPin(""); });
+  $("#coach-checkins").addEventListener("click", (e) => {
+    if (e.target.closest("#checkins-reset")) coachResetCheckins();
+  });
   $("#coach-filter").addEventListener("click", (e) => {
     const b = e.target.closest("[data-filter]");
     if (!b) return;
