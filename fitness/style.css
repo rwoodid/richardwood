@@ -200,6 +200,8 @@ input:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
 
 /* ---------- Who are you? screen ---------- */
 body.choosing > .site-header, body.choosing > .tabs, body.choosing > main { display: none !important; }
+/* The player picker has its own Coach link, so hide the page footer there (stops two Coach links). */
+body.choosing > footer.site-foot { display: none !important; }
 .pick-screen { min-height: 100vh; background: var(--bg); padding: 24px 16px 40px; }
 .pick-screen[hidden] { display: none; }
 .pick-inner { max-width: 760px; margin: 0 auto; text-align: center; }

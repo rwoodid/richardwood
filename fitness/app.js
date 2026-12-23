@@ -15,6 +15,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const PLAYERS = [
   { id: "annie-colston", name: "Annie Colston", number: 9, cap: 769, mas: 106 },
   { id: "isi-meade", name: "Isi Meade", number: 4, cap: 779, mas: 108 },
+  { id: "sahara-osborne-ricketts", name: "Sahara Osborne-Ricketts", number: 5, cap: 769, mas: 106 },
   { id: "charlie-taylor", name: "Charlie Taylor", number: 6, cap: 799, mas: 111 },
   { id: "katie-sherwood", name: "Katie Sherwood", number: 2, cap: 799, mas: 111 },
   { id: "tianna-russell-cartwright", name: "Tianna Russell-Cartwright", number: 20, cap: 814, mas: 113 },
